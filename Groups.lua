@@ -128,6 +128,10 @@ local function DefaultFilter(template)
 	return { [Private.Enum.TargetClass.Player] = true }
 end
 
+function Private.Groups.DefaultPosition()
+	return { point = "CENTER", x = 0, y = 0 }
+end
+
 ---@param id integer
 ---@param template TargetedSpellsTemplate
 ---@param name string
@@ -138,7 +142,7 @@ local function ContainerDefaults(id, template, name)
 		Enabled = true,
 		Filter = DefaultFilter(template),
 		Template = template,
-		Position = { point = "CENTER", x = 0, y = 0 },
+		Position = Private.Groups.DefaultPosition(),
 		Gap = 2,
 		Grow = Private.Enum.Grow.Start,
 		Direction = DEFAULT_DIRECTION[template] or Private.Enum.Direction.Horizontal,

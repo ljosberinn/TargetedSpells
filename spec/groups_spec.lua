@@ -138,6 +138,18 @@ describe("Groups.Create / Delete / SetTemplate / Count", function()
 		assert.same({ [Enum.TargetClass.Nobody] = true }, group.Filter)
 	end)
 
+	it("Create seeds Position from DefaultPosition without sharing the table", function()
+		-- Edit Mode's Reset Position compares against DefaultPosition(); an aliased table
+		-- would follow every drag and make the reset a no-op
+		local saved = newSaved()
+		local _, group = Private.Groups.Create(Template.Icon, saved)
+
+		assert.same(Private.Groups.DefaultPosition(), group.Position)
+
+		group.Position.x = 123
+		assert.same({ point = "CENTER", x = 0, y = 0 }, Private.Groups.DefaultPosition())
+	end)
+
 	it("never reuses ids across delete/create within a session", function()
 		local saved = newSaved()
 		local firstId = Private.Groups.Create(Template.Icon, saved)
@@ -151,8 +163,8 @@ describe("Groups.Create / Delete / SetTemplate / Count", function()
 		-- the runtime allocator must climb even when the largest id is freed: a lingering
 		-- edit-mode frame keeps that id live for the session (a naive max+1 would collide)
 		local saved = newSaved()
-		Private.Groups.Create(Template.Icon, saved) -- 1
-		Private.Groups.Create(Template.Icon, saved) -- 2
+		Private.Groups.Create(Template.Icon, saved)         -- 1
+		Private.Groups.Create(Template.Icon, saved)         -- 2
 		local topId = Private.Groups.Create(Template.Icon, saved) -- 3
 		assert.equals(3, topId)
 
@@ -246,9 +258,9 @@ describe("Groups.SortedIds cache + invalidation", function()
 
 	it("Delete invalidates so GetMatching drops the removed group", function()
 		local saved = newSaved()
-		Private.Groups.Create(Template.Icon, saved) -- id 1
+		Private.Groups.Create(Template.Icon, saved)       -- id 1
 		local id2 = Private.Groups.Create(Template.Icon, saved) -- id 2
-		Private.Groups.SortedIds(saved.Groups) -- prime
+		Private.Groups.SortedIds(saved.Groups)            -- prime
 
 		assert.is_true(Private.Groups.Delete(1, saved))
 		assert.same({ id2 }, Private.Groups.SortedIds(saved.Groups))

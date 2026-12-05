@@ -3,17 +3,18 @@ local lib
 if ns.LibEditMode then
 	lib = ns.LibEditMode
 else
-	local MINOR, prevMinor = 15
-	lib, prevMinor = LibStub("LibEditMode")
+	local MINOR = 18
+	local prevMinor
+	lib, prevMinor = LibStub('LibEditMode')
 	if prevMinor > MINOR then
 		return
 	end
 end
 
-lib.SettingType.Expander = "expander"
+lib.SettingType.Expander = 'expander'
 
-local ARROW_UP = " |A:editmode-up-arrow:16:11:0:3|a"
-local ARROW_DOWN = " |A:editmode-down-arrow:16:11:0:-4|a"
+local ARROW_UP = ' |A:editmode-up-arrow:16:11:0:3|a'
+local ARROW_DOWN = ' |A:editmode-down-arrow:16:11:0:-4|a'
 
 local expanderMixin = {}
 function expanderMixin:Setup(data)
@@ -30,7 +31,7 @@ end
 
 function expanderMixin:Refresh()
 	local data = self.setting
-	if type(data.hidden) == "function" then
+	if type(data.hidden) == 'function' then
 		self:SetShown(not data.hidden(lib:GetActiveLayoutName()))
 	else
 		self:SetShown(not data.hidden)
@@ -63,21 +64,21 @@ function expanderMixin:OnMouseUp()
 end
 
 lib.internal:CreatePool(lib.SettingType.Expander, function()
-	local frame = Mixin(CreateFrame("Frame", nil, UIParent), expanderMixin)
-	frame:SetScript("OnMouseUp", frame.OnMouseUp)
+	local frame = Mixin(CreateFrame('Frame', nil, UIParent), expanderMixin)
+	frame:SetScript('OnMouseUp', frame.OnMouseUp)
 	frame:SetSize(330, 34)
-	frame.align = "center"
+	frame.align = 'center'
 
-	local texture = frame:CreateTexture(nil, "ARTWORK")
+	local texture = frame:CreateTexture(nil, 'ARTWORK')
 	texture:SetTexture([[Interface\FriendsFrame\UI-FriendsFrame-OnlineDivider]])
 	texture:SetSize(330, 16)
-	texture:SetPoint("TOP", 0, 0)
+	texture:SetPoint('TOP', 0, 0)
 	frame.Divider = texture
 
-	local label = frame:CreateFontString(nil, nil, "GameFontHighlightMedium")
-	label:SetJustifyH("CENTER")
-	label:SetJustifyV("MIDDLE")
-	label:SetPoint("TOP", 0, -11)
+	local label = frame:CreateFontString(nil, nil, 'GameFontHighlightMedium')
+	label:SetJustifyH('CENTER')
+	label:SetJustifyV('MIDDLE')
+	label:SetPoint('TOP', 0, -11)
 	frame.Label = label
 
 	return frame
