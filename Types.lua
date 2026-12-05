@@ -161,6 +161,7 @@
 ---@class TargetedSpellsGroups
 ---@field GetMatching fun(info: { targetClasses: table<TargetClass, boolean> }, groups: table<any, TargetedSpellsGroup>?, out: TargetedSpellsGroup[]): TargetedSpellsGroup[]
 ---@field Create fun(template: TargetedSpellsTemplate, saved: table?): integer, TargetedSpellsGroup
+---@field DefaultPosition fun(): FramePosition
 ---@field Delete fun(id: integer, saved: table?): boolean
 ---@field SetTemplate fun(group: TargetedSpellsGroup, template: TargetedSpellsTemplate)
 ---@field Count fun(saved: table?): number

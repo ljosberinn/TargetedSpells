@@ -622,18 +622,9 @@ function TargetedSpellsEditModeMixin:AppendSettings()
 	LibEditMode:AddFrame(
 		self.editModeFrame,
 		GenerateClosure(self.OnEditModePositionChanged, self),
-		self.group.Position,
+		Private.Groups.DefaultPosition(),
 		self.displayName
 	)
-
-	-- temp fix until https://github.com/p3lim-wow/LibEditMode/issues/86 gets closed, if at all
-	if LibEditMode:IsInEditMode() then
-		local selection = LibEditMode.frameSelections[self.editModeFrame]
-
-		if selection then
-			selection:ShowHighlighted()
-		end
-	end
 
 	LibEditMode:RegisterCallback("layout", GenerateClosure(self.RestoreEditModePosition, self))
 
