@@ -219,6 +219,25 @@ describe("Groups.Create / Delete / SetTemplate / Count", function()
 	end)
 end)
 
+describe("Groups.CreateStarterGroups", function()
+	it("indicates interrupts with the interrupter's name on the untargeted bar group only", function()
+		local groups = Private.Groups.CreateStarterGroups()
+
+		assert.is_false(groups[1].IndicateInterrupts)
+		assert.is_false(groups[1].Elements[Enum.Element.InterruptSource].active)
+
+		assert.is_true(groups[2].IndicateInterrupts)
+		assert.is_true(groups[2].Elements[Enum.Element.InterruptSource].active)
+	end)
+
+	it("leaves user-created bar groups at the template defaults", function()
+		local _, group = Private.Groups.Create(Enum.Template.Bar, { Groups = {} })
+
+		assert.is_false(group.IndicateInterrupts)
+		assert.is_false(group.Elements[Enum.Element.InterruptSource].active)
+	end)
+end)
+
 describe("Groups.SortedIds cache + invalidation", function()
 	local Template = Enum.Template
 

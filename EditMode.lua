@@ -452,9 +452,12 @@ function TargetedSpellsEditModeMixin:CreateSetting(base)
 	elseif base == "Behaviour" then
 		local entries = {
 			{ field = "GlowImportant",      label = Private.L.Settings.GlowImportantLabel },
-			{ field = "OnlyImportant",      label = Private.L.Settings.OnlyImportantLabel },
 			{ field = "IndicateInterrupts", label = Private.L.Settings.IndicateInterruptsLabel },
 		}
+
+		if not Private.IsTwelvePointTwoOrLater then
+			table.insert(entries, 2, { field = "OnlyImportant", label = Private.L.Settings.OnlyImportantLabel })
+		end
 
 		local function Set(_, values)
 			for _, entry in ipairs(entries) do
@@ -722,16 +725,18 @@ function TargetedSpellsEditModeMixin:LoopFrame(index)
 		frame:SetTargetMarker(Private.Utils.RollDice() and math.random(1, 8) or nil)
 	end
 
+	local onlyImportant = self.group.OnlyImportant and not Private.IsTwelvePointTwoOrLater
+
 	if self.group.GlowImportant and Private.Utils.RollDice() then
 		frame:ShowGlow(secretwrap(true))
 
-		if self.group.OnlyImportant then
+		if onlyImportant then
 			frame:SetAlpha(secretwrap(1))
 		end
 	else
 		frame:HideGlow()
 
-		if self.group.OnlyImportant then
+		if onlyImportant then
 			frame:SetAlpha(secretwrap(0))
 		end
 	end

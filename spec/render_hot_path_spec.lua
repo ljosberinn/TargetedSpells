@@ -265,7 +265,7 @@ describe("ApplyBorderStyle", function()
 	end
 
 	local function box(width, height)
-		return { width = width, height = height, offsetX = 0, offsetY = 0 }
+		return { width = width, height = height }
 	end
 
 	describe("8-slice texcoords", function()
@@ -377,8 +377,6 @@ describe("ApplyBorderStyle", function()
 			{ name = "styleName", style = "Solid" },
 			{ name = "width", width = 101 },
 			{ name = "height", height = 21 },
-			{ name = "offsetX", offsetX = 1 },
-			{ name = "offsetY", offsetY = 1 },
 			{ name = "borderSize", borderSize = 9 },
 			{ name = "borderColor", color = "FF445566" },
 		}
@@ -393,12 +391,7 @@ describe("ApplyBorderStyle", function()
 				Private.Utils.ApplyBorderStyle(
 					frame,
 					variation.style or "Test Border",
-					{
-						width = variation.width or 100,
-						height = variation.height or 20,
-						offsetX = variation.offsetX or 0,
-						offsetY = variation.offsetY or 0,
-					},
+					{ width = variation.width or 100, height = variation.height or 20 },
 					variation.borderSize or 8,
 					variation.color or "FF112233"
 				)

@@ -104,7 +104,7 @@ function TargetedSpellsIconDurationMixin:ApplyBorderStyle(styleName)
 		return
 	end
 
-	local box = { width = iconElement.width, height = iconElement.height, offsetX = 0, offsetY = 0 }
+	local box = { width = iconElement.width, height = iconElement.height }
 
 	ForEachCell(self, function(cell)
 		Private.Utils.ApplyBorderStyle(
@@ -223,7 +223,7 @@ function TargetedSpellsIconDurationMixin:PostCreate(info, OnCooldownDoneCallback
 	local durationAlpha = self:SetDuration(info.duration)
 	self:ApplyCastAlpha(info, durationAlpha)
 
-	self.Bar:SetValue(self:GetAlpha())
+	self.Bar:SetValue(Private.Utils.GetCollapseValue(self))
 
 	if group ~= nil and group.GlowImportant then
 		self:ShowGlow(self:IsSpellImportant())

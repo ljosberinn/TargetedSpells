@@ -234,6 +234,50 @@ describe("AdjustLayout", function()
 	end)
 end)
 
+describe("GetCollapseValue", function()
+	local secret = { secret = true }
+	local originalFlag, originalIsSecretValue
+
+	local function MakeFrame(alpha)
+		return {
+			GetAlpha = function()
+				return alpha
+			end,
+		}
+	end
+
+	before_each(function()
+		originalFlag = Private.IsTwelvePointTwoOrLater
+		originalIsSecretValue = _G.issecretvalue
+		_G.issecretvalue = function(value)
+			return value == secret
+		end
+	end)
+
+	after_each(function()
+		Private.IsTwelvePointTwoOrLater = originalFlag
+		_G.issecretvalue = originalIsSecretValue
+	end)
+
+	it("forwards a secret alpha before 12.2", function()
+		Private.IsTwelvePointTwoOrLater = false
+
+		assert.equals(secret, Private.Utils.GetCollapseValue(MakeFrame(secret)))
+	end)
+
+	it("keeps the slot for a secret alpha from 12.2", function()
+		Private.IsTwelvePointTwoOrLater = true
+
+		assert.equals(1, Private.Utils.GetCollapseValue(MakeFrame(secret)))
+	end)
+
+	it("still collapses a plain alpha from 12.2", function()
+		Private.IsTwelvePointTwoOrLater = true
+
+		assert.equals(0, Private.Utils.GetCollapseValue(MakeFrame(0)))
+	end)
+end)
+
 describe("SortFrames", function()
 	local function makeFrame(startTime)
 		return {

@@ -23,7 +23,7 @@
                     </Anchors>
                 </Texture>
                 <!-- Solid border strips -->
-                <Texture parentKey="BorderSolidTop" hidden="true" file="Interface\Buttons\WHITE8x8">
+                <Texture parentKey="BorderSolidTop" hidden="true" file="Interface\Buttons\WHITE8x8" roundLayoutToNearestPixel="true">
                     <Color r="1" g="1" b="1" a="0.8" />
                     <Size>
                         <AbsDimension x="0" y="1" />
@@ -33,7 +33,7 @@
                         <Anchor point="TOPRIGHT" relativePoint="TOPRIGHT" />
                     </Anchors>
                 </Texture>
-                <Texture parentKey="BorderSolidBottom" hidden="true" file="Interface\Buttons\WHITE8x8">
+                <Texture parentKey="BorderSolidBottom" hidden="true" file="Interface\Buttons\WHITE8x8" roundLayoutToNearestPixel="true">
                     <Color r="1" g="1" b="1" a="0.8" />
                     <Size>
                         <AbsDimension x="0" y="1" />
@@ -43,7 +43,7 @@
                         <Anchor point="BOTTOMRIGHT" relativePoint="BOTTOMRIGHT" />
                     </Anchors>
                 </Texture>
-                <Texture parentKey="BorderSolidLeft" hidden="true" file="Interface\Buttons\WHITE8x8">
+                <Texture parentKey="BorderSolidLeft" hidden="true" file="Interface\Buttons\WHITE8x8" roundLayoutToNearestPixel="true">
                     <Color r="1" g="1" b="1" a="0.8" />
                     <Size>
                         <AbsDimension x="1" y="0" />
@@ -53,7 +53,7 @@
                         <Anchor point="BOTTOMLEFT" relativePoint="BOTTOMLEFT" />
                     </Anchors>
                 </Texture>
-                <Texture parentKey="BorderSolidRight" hidden="true" file="Interface\Buttons\WHITE8x8">
+                <Texture parentKey="BorderSolidRight" hidden="true" file="Interface\Buttons\WHITE8x8" roundLayoutToNearestPixel="true">
                     <Color r="1" g="1" b="1" a="0.8" />
                     <Size>
                         <AbsDimension x="1" y="0" />
@@ -64,30 +64,30 @@
                     </Anchors>
                 </Texture>
                 <!-- Slice border corners -->
-                <Texture parentKey="BorderTopLeft" hidden="true" />
-                <Texture parentKey="BorderTopRight" hidden="true" />
-                <Texture parentKey="BorderBottomLeft" hidden="true" />
-                <Texture parentKey="BorderBottomRight" hidden="true" />
+                <Texture parentKey="BorderTopLeft" hidden="true" roundLayoutToNearestPixel="true" />
+                <Texture parentKey="BorderTopRight" hidden="true" roundLayoutToNearestPixel="true" />
+                <Texture parentKey="BorderBottomLeft" hidden="true" roundLayoutToNearestPixel="true" />
+                <Texture parentKey="BorderBottomRight" hidden="true" roundLayoutToNearestPixel="true" />
                 <!-- Slice border edges, statically anchored to their adjacent corners -->
-                <Texture parentKey="BorderTop" hidden="true">
+                <Texture parentKey="BorderTop" hidden="true" roundLayoutToNearestPixel="true">
                     <Anchors>
                         <Anchor point="TOPLEFT" relativeKey="$parent.BorderTopLeft" relativePoint="TOPRIGHT" />
                         <Anchor point="TOPRIGHT" relativeKey="$parent.BorderTopRight" relativePoint="TOPLEFT" />
                     </Anchors>
                 </Texture>
-                <Texture parentKey="BorderBottom" hidden="true">
+                <Texture parentKey="BorderBottom" hidden="true" roundLayoutToNearestPixel="true">
                     <Anchors>
                         <Anchor point="BOTTOMLEFT" relativeKey="$parent.BorderBottomLeft" relativePoint="BOTTOMRIGHT" />
                         <Anchor point="BOTTOMRIGHT" relativeKey="$parent.BorderBottomRight" relativePoint="BOTTOMLEFT" />
                     </Anchors>
                 </Texture>
-                <Texture parentKey="BorderLeft" hidden="true">
+                <Texture parentKey="BorderLeft" hidden="true" roundLayoutToNearestPixel="true">
                     <Anchors>
                         <Anchor point="TOPLEFT" relativeKey="$parent.BorderTopLeft" relativePoint="BOTTOMLEFT" />
                         <Anchor point="BOTTOMLEFT" relativeKey="$parent.BorderBottomLeft" relativePoint="TOPLEFT" />
                     </Anchors>
                 </Texture>
-                <Texture parentKey="BorderRight" hidden="true">
+                <Texture parentKey="BorderRight" hidden="true" roundLayoutToNearestPixel="true">
                     <Anchors>
                         <Anchor point="TOPRIGHT" relativeKey="$parent.BorderTopRight" relativePoint="BOTTOMRIGHT" />
                         <Anchor point="BOTTOMRIGHT" relativeKey="$parent.BorderBottomRight" relativePoint="TOPRIGHT" />
@@ -117,7 +117,7 @@
         <Frames>
             <Frame parentKey="IconCell" inherits="TargetedSpellsIconDurationCellTemplate" />
             <Frame parentKey="IconCellMirror" inherits="TargetedSpellsIconDurationCellTemplate" />
-            <StatusBar parentKey="Bar" ignoreParentAlpha="true" minValue="0" maxValue="1" />
+            <StatusBar parentKey="Bar" ignoreParentAlpha="true" minValue="0" maxValue="1" roundLayoutToNearestPixel="true" />
         </Frames>
         <Scripts>
             <OnLoad method="OnLoad" />
