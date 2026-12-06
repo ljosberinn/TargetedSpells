@@ -290,7 +290,7 @@ function TargetedSpellsBarMixin:ApplyBorderStyle(styleName)
 	Private.Utils.ApplyBorderStyle(
 		self.ProgressBar --[[@as TargetedSpellsBorderFrame]],
 		styleName,
-		{ width = layout.barWidth, height = (core and core.height) or 0, offsetX = 0, offsetY = 0 },
+		{ width = layout.barWidth, height = (core and core.height) or 0 },
 		border and border.borderSize,
 		border and border.borderColor
 	)
@@ -306,7 +306,7 @@ function TargetedSpellsBarMixin:ApplyIconBorderStyle()
 	Private.Utils.ApplyBorderStyle(
 		self.IconBorder --[[@as TargetedSpellsBorderFrame]],
 		border ~= nil and border.active ~= false and icon.active ~= false and border.borderTexture or "None",
-		{ width = icon.width, height = icon.height, offsetX = 0, offsetY = 0 },
+		{ width = icon.width, height = icon.height },
 		border and border.borderSize,
 		border and border.borderColor
 	)
@@ -396,13 +396,13 @@ function TargetedSpellsBarMixin:PostCreate(info, OnCooldownDoneCallback)
 	local targetName = UnitSpellTargetName(info.unit)
 
 	self:ApplyCastAlpha(info, durationAlpha)
-	self.Bar:SetValue(self:GetAlpha())
+	self.Bar:SetValue(Private.Utils.GetCollapseValue(self))
 
 	if group ~= nil and group.GlowImportant then
 		self:ShowGlow(self:IsSpellImportant())
 	end
 
-	self.ProgressBar:SetTimerDuration(info.duration, Enum.StatusBarInterpolation.None, info.isChannel and 1 or 0)
+	self.ProgressBar:SetTimerDuration(info.duration, Enum.StatusBarInterpolation.Immediate, info.isChannel and 1 or 0)
 
 	local targetNameElement = self:GetElement(Element.TargetName)
 	local useClassColorForName = targetNameElement ~= nil and targetNameElement.useClassColor

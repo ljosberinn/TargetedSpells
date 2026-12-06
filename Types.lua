@@ -17,6 +17,7 @@
 ---@field Glows GlowFunctions
 ---@field TextToSpeechUtil TargetedSpellsTextToSpeechUtil
 ---@field IsClassicForever boolean
+---@field IsTwelvePointTwoOrLater boolean
 
 ---@class TargetedSpellsTextToSpeechUtil
 ---@field MaybeAnnounceSpell fun(info: SpellCastInfo, contentType: ContentType, encounterState: TargetedSpellsEncounterState)
@@ -104,6 +105,7 @@
 ---@field InvalidateLayout fun(elements: table<Element, table<string, any>>?)
 ---@field AdjustLayout fun(frames: TargetedSpellsIconMixin[], geo: CollectLayoutingArguments, barParent: Frame, firstAnchorPoint: FramePoint, firstOffsetX: number, firstOffsetY: number)
 ---@field SortFrames fun(frames: TargetedSpellsIconMixin[], sortOrder: SortOrder)
+---@field GetCollapseValue fun(frame: Region): number
 ---@field RollDice fun(): boolean
 ---@field ShowStaticPopup fun(args: StaticPopupDialogsArgs)
 ---@field Import fun(string: string): boolean
@@ -808,6 +810,6 @@ function StaticPopup_Show(name) end
 
 ---@enum Enum.StatusBarInterpolation
 Enum.StatusBarInterpolation = {
-	None = 0,
-	Linear = 1,
+	Immediate = 0,
+	ExponentialEaseOut = 1,
 }

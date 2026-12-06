@@ -51,7 +51,7 @@ function TargetedSpellsIconMixin:ApplyBorderStyle(styleName)
 	Private.Utils.ApplyBorderStyle(
 		self --[[@as TargetedSpellsBorderFrame]],
 		styleName,
-		{ width = iconElement.width, height = iconElement.height, offsetX = 0, offsetY = 0 },
+		{ width = iconElement.width, height = iconElement.height },
 		border and border.borderSize,
 		border and border.borderColor
 	)
@@ -136,7 +136,7 @@ function TargetedSpellsIconMixin:PostCreate(info, OnCooldownDoneCallback)
 	local durationAlpha = self:SetDuration(info.duration)
 	self:ApplyCastAlpha(info, durationAlpha)
 
-	self.Bar:SetValue(self:GetAlpha())
+	self.Bar:SetValue(Private.Utils.GetCollapseValue(self))
 
 	if group ~= nil and group.GlowImportant then
 		self:ShowGlow(self:IsSpellImportant())

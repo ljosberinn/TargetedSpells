@@ -358,7 +358,8 @@ function TargetedSpellsMixin:SetShowDuration(showDuration)
 end
 
 function TargetedSpellsMixin:SetDuration(duration)
-	local alpha = duration:EvaluateRemainingDuration(Private.Utils.IsLongCastCurve)
+	local alpha = Private.IsTwelvePointTwoOrLater and 1
+		or duration:EvaluateRemainingDuration(Private.Utils.IsLongCastCurve)
 	self:SetAlpha(alpha)
 	self.Bar:SetValue(alpha)
 
@@ -370,7 +371,7 @@ end
 ---@param durationAlpha number
 function TargetedSpellsMixin:ApplyCastAlpha(info, durationAlpha)
 	local group = self:GetGroup()
-	local onlyImportant = group ~= nil and group.OnlyImportant
+	local onlyImportant = group ~= nil and group.OnlyImportant and not Private.IsTwelvePointTwoOrLater
 
 	-- alpha to show when the cast passes the filter; a secret value when OnlyImportant
 	local shownAlpha = durationAlpha

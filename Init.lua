@@ -6,6 +6,7 @@ Private.L = {}
 Private.EventRegistry = CreateFromMixins(CallbackRegistryMixin)
 Private.EventRegistry:OnLoad()
 Private.IsClassicForever = select(4, GetBuildInfo()) < 120000
+Private.IsTwelvePointTwoOrLater = select(4, GetBuildInfo()) >= 120200
 
 do
 	local tbl = {}

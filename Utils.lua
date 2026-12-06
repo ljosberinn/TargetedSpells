@@ -97,8 +97,6 @@ do
 	---@field appliedBorderStyle string?
 	---@field appliedBorderWidth number?
 	---@field appliedBorderHeight number?
-	---@field appliedBorderOffsetX number?
-	---@field appliedBorderOffsetY number?
 	---@field appliedBorderSize number?
 	---@field appliedBorderColor string?
 
@@ -185,21 +183,20 @@ do
 		},
 	}
 
-	---@param frame TargetedSpellsBorderFrame owns the Border* regions and is the anchor origin
+	-- Pieces anchor to the frame's edges rather than its CENTER: with pixel rounding on, a
+	-- CENTER offset of half an odd pixel size rounds lopsided and shifts the border off the icon.
+	---@param frame TargetedSpellsBorderFrame owns the Border* regions and is the rectangle to wrap
 	---@param styleName string LSM border media name, or "Solid" / "None"
-	---@param box { width: number, height: number, offsetX: number, offsetY: number } rectangle to wrap; its centre is offset from frame CENTER (known dims — never GetWidth(), so secret-safe)
+	---@param box { width: number, height: number } the frame's known dimensions (never GetWidth(), so secret-safe), used for the edge repeat
 	---@param borderSize number? edge/strip thickness; falls back to the border's natural size
 	---@param borderColorHex string? AARRGGBB tint, or nil for untinted
 	function Private.Utils.ApplyBorderStyle(frame, styleName, box, borderSize, borderColorHex)
 		local width, height = box.width, box.height
-		local offsetX, offsetY = box.offsetX or 0, box.offsetY or 0
 
 		if
 			frame.appliedBorderStyle == styleName
 			and frame.appliedBorderWidth == width
 			and frame.appliedBorderHeight == height
-			and frame.appliedBorderOffsetX == offsetX
-			and frame.appliedBorderOffsetY == offsetY
 			and frame.appliedBorderSize == borderSize
 			and frame.appliedBorderColor == borderColorHex
 		then
@@ -209,13 +206,10 @@ do
 		frame.appliedBorderStyle = styleName
 		frame.appliedBorderWidth = width
 		frame.appliedBorderHeight = height
-		frame.appliedBorderOffsetX = offsetX
-		frame.appliedBorderOffsetY = offsetY
 		frame.appliedBorderSize = borderSize
 		frame.appliedBorderColor = borderColorHex
 
 		local borderColor = borderColorHex and CreateColorFromHexString(borderColorHex)
-		local halfW, halfH = width / 2, height / 2
 
 		if styleName == "Solid" then
 			frame.BorderTopLeft:Hide()
@@ -227,26 +221,12 @@ do
 			frame.BorderLeft:Hide()
 			frame.BorderRight:Hide()
 
+			-- the strips keep their edge anchors from the template; only the thickness varies
 			local size = borderSize or 1
 
-			frame.BorderSolidTop:ClearAllPoints()
-			frame.BorderSolidTop:SetPoint("TOPLEFT", frame, "CENTER", offsetX - halfW, offsetY + halfH)
-			frame.BorderSolidTop:SetPoint("TOPRIGHT", frame, "CENTER", offsetX + halfW, offsetY + halfH)
 			frame.BorderSolidTop:SetHeight(size)
-
-			frame.BorderSolidBottom:ClearAllPoints()
-			frame.BorderSolidBottom:SetPoint("BOTTOMLEFT", frame, "CENTER", offsetX - halfW, offsetY - halfH)
-			frame.BorderSolidBottom:SetPoint("BOTTOMRIGHT", frame, "CENTER", offsetX + halfW, offsetY - halfH)
 			frame.BorderSolidBottom:SetHeight(size)
-
-			frame.BorderSolidLeft:ClearAllPoints()
-			frame.BorderSolidLeft:SetPoint("TOPLEFT", frame, "CENTER", offsetX - halfW, offsetY + halfH)
-			frame.BorderSolidLeft:SetPoint("BOTTOMLEFT", frame, "CENTER", offsetX - halfW, offsetY - halfH)
 			frame.BorderSolidLeft:SetWidth(size)
-
-			frame.BorderSolidRight:ClearAllPoints()
-			frame.BorderSolidRight:SetPoint("TOPRIGHT", frame, "CENTER", offsetX + halfW, offsetY + halfH)
-			frame.BorderSolidRight:SetPoint("BOTTOMRIGHT", frame, "CENTER", offsetX + halfW, offsetY - halfH)
 			frame.BorderSolidRight:SetWidth(size)
 
 			if borderColor ~= nil then
@@ -289,23 +269,19 @@ do
 			local edgeRepeatY = math.max(0, borderHeight / edgeSize - 2 - BACKDROP_COORD_START)
 
 			frame.BorderTopLeft:ClearAllPoints()
-			frame.BorderTopLeft:SetPoint("TOPLEFT", frame, "CENTER", offsetX - halfW - outwardOffset,
-				offsetY + halfH + outwardOffset)
+			frame.BorderTopLeft:SetPoint("TOPLEFT", frame, "TOPLEFT", -outwardOffset, outwardOffset)
 			frame.BorderTopLeft:SetSize(edgeSize, edgeSize)
 
 			frame.BorderTopRight:ClearAllPoints()
-			frame.BorderTopRight:SetPoint("TOPRIGHT", frame, "CENTER", offsetX + halfW + outwardOffset,
-				offsetY + halfH + outwardOffset)
+			frame.BorderTopRight:SetPoint("TOPRIGHT", frame, "TOPRIGHT", outwardOffset, outwardOffset)
 			frame.BorderTopRight:SetSize(edgeSize, edgeSize)
 
 			frame.BorderBottomLeft:ClearAllPoints()
-			frame.BorderBottomLeft:SetPoint("BOTTOMLEFT", frame, "CENTER", offsetX - halfW - outwardOffset,
-				offsetY - halfH - outwardOffset)
+			frame.BorderBottomLeft:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", -outwardOffset, -outwardOffset)
 			frame.BorderBottomLeft:SetSize(edgeSize, edgeSize)
 
 			frame.BorderBottomRight:ClearAllPoints()
-			frame.BorderBottomRight:SetPoint("BOTTOMRIGHT", frame, "CENTER", offsetX + halfW + outwardOffset,
-				offsetY - halfH - outwardOffset)
+			frame.BorderBottomRight:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", outwardOffset, -outwardOffset)
 			frame.BorderBottomRight:SetSize(edgeSize, edgeSize)
 
 			frame.BorderTop:SetHeight(edgeSize)
@@ -803,6 +779,16 @@ function Private.Utils.ShowMigrationPopup()
 	end)
 end
 
+function Private.Utils.GetCollapseValue(frame)
+	local alpha = frame:GetAlpha()
+
+	if Private.IsTwelvePointTwoOrLater and issecretvalue(alpha) then
+		return 1
+	end
+
+	return alpha
+end
+
 function Private.Utils.AdjustLayout(
 	frames,
 	layouting,
@@ -848,7 +834,7 @@ function Private.Utils.AdjustLayout(
 		frame:SetPoint(layouting.originPoint, texture, layouting.originPoint)
 
 		frame.Bar:ClearAllPoints()
-		frame.Bar:SetValue(frame:GetAlpha())
+		frame.Bar:SetValue(Private.Utils.GetCollapseValue(frame))
 
 		if prevStatusBarTexture == nil then
 			frame.Bar:SetPoint(layouting.originPoint, barParent, firstAnchorPoint, firstOffsetX, firstOffsetY)

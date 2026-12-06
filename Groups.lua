@@ -257,6 +257,8 @@ function Private.Groups.CreateStarterGroups()
 
 	local barGroup = BuildDefaultGroup(2, Private.Enum.Template.Bar, Private.L.Groups.StarterUntargetedName)
 	barGroup.Filter = { [Private.Enum.TargetClass.Nobody] = true }
+	barGroup.IndicateInterrupts = true
+	barGroup.Elements[Private.Enum.Element.InterruptSource].active = true
 
 	return { [1] = selfGroup, [2] = barGroup }
 end
