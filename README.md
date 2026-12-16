@@ -31,7 +31,7 @@
   - role-based load conditions: tank, healer, dps (unsurprisingly)
   - layouting options
     - width, height, gap, direction, sort order, grow
-  - glow important spells
+  - glow important or all spells
     - 4 kinds of glows
   - show duration
     - option for fraction of seconds
@@ -50,7 +50,7 @@
   - role-based load conditions: tank, healer, dps (unsurprisingly)
   - layouting options
     - width, height, gap, direction, sort order, grow
-  - glow important spells
+  - glow important or all spells
     - 2 kinds of glows
   - show duration
   - font and font size

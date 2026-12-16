@@ -161,6 +161,7 @@ local function ContainerDefaults(id, template, name)
 			[Private.Enum.Role.Damager] = true,
 		},
 		GlowType = Private.Enum.GlowType.PixelGlow,
+		AlwaysGlow = false,
 		GlowImportant = true,
 		OnlyImportant = false,
 		IndicateInterrupts = false,

@@ -175,6 +175,8 @@ L.Settings.FrameGrowLabels = {
 	[Private.Enum.Grow.End] = "End",
 }
 
+L.Settings.AlwaysGlowLabel = "Always Glow"
+
 L.Settings.GlowImportantLabel = "Glow Important Spells"
 
 L.Settings.OnlyImportantLabel = "Only Show Important Spells"

@@ -171,6 +171,8 @@ L.Settings.FrameGrowLabels = {
 	[Private.Enum.Grow.End] = "Fin",
 }
 
+L.Settings.AlwaysGlowLabel = "Toujours faire briller"
+
 L.Settings.GlowImportantLabel = "Faire briller les sorts importants"
 
 L.Settings.OnlyImportantLabel = "Afficher uniquement les sorts importants"

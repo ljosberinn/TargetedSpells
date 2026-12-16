@@ -152,6 +152,7 @@
 ---@field LoadConditionContentType table<number, boolean>
 ---@field LoadConditionRole table<number, boolean>
 ---@field GlowType GlowType
+---@field AlwaysGlow boolean -- takes precedence over GlowImportant
 ---@field GlowImportant boolean
 ---@field OnlyImportant boolean
 ---@field IndicateInterrupts boolean
@@ -414,6 +415,7 @@
 ---@field GetGlowTarget fun(self: TargetedSpellsMixin): GlowTargetFrame, number, number
 ---@field HideGlow fun(self: TargetedSpellsMixin)
 ---@field ShowGlow fun(self: TargetedSpellsMixin, isImportant: boolean)
+---@field ApplyGlow fun(self: TargetedSpellsMixin, importantOverride: boolean?)
 ---@field GetCoreElement fun(self: TargetedSpellsMixin): Element
 ---@field GetCoreSize fun(self: TargetedSpellsMixin): number, number
 ---@field HideGlowOn fun(self: TargetedSpellsMixin, glowFrame: GlowTargetFrame)
@@ -712,7 +714,7 @@ function CreateFramePool(frameType, parent, template, resetFunc, forbidden, post
 ---@field kind string
 ---@field desc string?
 ---@field default number|string|boolean|table
----@field disabled boolean?
+---@field disabled (boolean|fun(layoutName: string): boolean)?
 
 ---@class LibEditModeGetterSetter
 ---@field set fun(layoutName: string, value: number|string|boolean|table, fromReset: boolean)

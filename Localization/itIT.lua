@@ -171,6 +171,8 @@ L.Settings.FrameGrowLabels = {
 	[Private.Enum.Grow.End] = "Fine",
 }
 
+L.Settings.AlwaysGlowLabel = "Illumina sempre"
+
 L.Settings.GlowImportantLabel = "Illumina incantesimi importanti"
 
 L.Settings.OnlyImportantLabel = "Mostra solo incantesimi importanti"

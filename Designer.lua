@@ -270,12 +270,8 @@ function DesignerMixin:PlayDemoCast()
 
 	self:PopulateDemoContent()
 
-	local group = self.selectedGroupId and TargetedSpellsSaved.Groups[self.selectedGroupId]
-	if group ~= nil and group.GlowImportant then
-		self.demoFrame:ShowGlow(self.demoFrame:IsSpellImportant(Private.Utils.RollDice()))
-	else
-		self.demoFrame:HideGlow()
-	end
+	self.demoFrame:HideGlow()
+	self.demoFrame:ApplyGlow(Private.Utils.RollDice())
 end
 
 function DesignerMixin:PopulateDemoContent()

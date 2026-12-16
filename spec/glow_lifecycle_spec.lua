@@ -84,7 +84,26 @@ Private.Glows = {
 	ProcGlow_Stop = Stopper("_ProcGlow"),
 }
 
+_G.secretwrap = function(value)
+	return value
+end
+
+Enum.StatusBarInterpolation = { Immediate = 0 }
+
+_G.CreateFromMixins = function(mixin)
+	local copy = {}
+
+	for name, method in pairs(mixin) do
+		copy[name] = method
+	end
+
+	return copy
+end
+
 loadfile("TargetedSpellsMixin.lua")("TargetedSpells", Private)
+loadfile("TargetedSpellsIconMixin.lua")("TargetedSpells", Private)
+loadfile("TargetedSpellsIconDurationMixin.lua")("TargetedSpells", Private)
+loadfile("TargetedSpellsBarMixin.lua")("TargetedSpells", Private)
 
 -- An icon-shaped frame: the base GetGlowFrame returns `self`, so the stamp lands on the frame.
 local function MakeFrame(glowType, width, height)
@@ -290,6 +309,107 @@ describe("glow lifecycle", function()
 			assert.equals(100 * 1.9, frame._Star4.width)
 			assert.equals(100 * 2.2, frame._Star4.Outer.width)
 		end)
+	end)
+
+	describe("ApplyGlow", function()
+		---@param alwaysGlow boolean
+		---@param glowImportant boolean
+		local function MakeConfiguredFrame(alwaysGlow, glowImportant)
+			local frame = MakeFrame(GlowType.PixelGlow)
+			frame.group.AlwaysGlow = alwaysGlow
+			frame.group.GlowImportant = glowImportant
+
+			return frame
+		end
+
+		it("shows no glow when neither setting is active", function()
+			local frame = MakeConfiguredFrame(false, false)
+
+			frame:ApplyGlow(true)
+
+			assert.is_nil(calls._PixelGlow_Start)
+		end)
+
+		it("lets the spell's importance decide with only GlowImportant", function()
+			local frame = MakeConfiguredFrame(false, true)
+
+			frame:ApplyGlow(false)
+			assert.is_false(frame._PixelGlow.alphaBoolean)
+
+			frame:ApplyGlow(true)
+			assert.is_true(frame._PixelGlow.alphaBoolean)
+		end)
+
+		it("glows on an unimportant spell with only AlwaysGlow", function()
+			local frame = MakeConfiguredFrame(true, false)
+
+			frame:ApplyGlow(false)
+
+			assert.is_true(frame._PixelGlow.alphaBoolean)
+		end)
+
+		it("gives AlwaysGlow precedence over GlowImportant", function()
+			local frame = MakeConfiguredFrame(true, true)
+
+			frame:ApplyGlow(false)
+
+			assert.is_true(frame._PixelGlow.alphaBoolean)
+		end)
+
+		it("does nothing when the frame has no group", function()
+			local frame = MakeFrame(GlowType.PixelGlow)
+			frame.group = nil
+
+			frame:ApplyGlow()
+
+			assert.is_nil(calls._PixelGlow_Start)
+		end)
+
+		-- Answers any field access or call with another stub, so PostCreate runs without a UI.
+		local function AbsorbingStub()
+			return setmetatable({}, {
+				__index = function(stub, key)
+					local child = AbsorbingStub()
+					rawset(stub, key, child)
+
+					return child
+				end,
+				__call = function()
+					return AbsorbingStub()
+				end,
+			})
+		end
+
+		local mixins = {
+			Icon = TargetedSpellsIconMixin,
+			IconDuration = TargetedSpellsIconDurationMixin,
+			Bar = TargetedSpellsBarMixin,
+		}
+
+		for template, mixin in pairs(mixins) do
+			it("is applied per cast by the " .. template .. " template", function()
+				local applied = 0
+				local frame = AbsorbingStub()
+
+				frame.GetElement = function()
+					return nil
+				end
+				frame.ApplyGlow = function()
+					applied = applied + 1
+				end
+
+				local getCollapseValue = Private.Utils.GetCollapseValue
+				Private.Utils.GetCollapseValue = function()
+					return 1
+				end
+
+				mixin.PostCreate(frame, { unit = "nameplate1", spellId = 1, id = 1, startTime = 0 })
+
+				Private.Utils.GetCollapseValue = getCollapseValue
+
+				assert.equals(1, applied)
+			end)
+		end
 	end)
 
 	it("stamps the glow frame, not the mixin, when they differ (the bar template)", function()

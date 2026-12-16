@@ -308,6 +308,20 @@ function TargetedSpellsMixin:ShowGlow(isImportant)
 	self:ShowGlowOn(glowFrame, glowWidth, glowHeight, group.GlowType, isImportant)
 end
 
+---@param importantOverride boolean? stands in for the spell's importance in previews
+function TargetedSpellsMixin:ApplyGlow(importantOverride)
+	local group = self:GetGroup()
+	if group == nil then
+		return
+	end
+
+	if group.AlwaysGlow then
+		self:ShowGlow(secretwrap(true))
+	elseif group.GlowImportant then
+		self:ShowGlow(self:IsSpellImportant(importantOverride))
+	end
+end
+
 function TargetedSpellsMixin:GetSpellId()
 	return self.spellId
 end

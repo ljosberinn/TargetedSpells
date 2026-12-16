@@ -217,8 +217,6 @@ function TargetedSpellsIconDurationMixin:PostCreate(info, OnCooldownDoneCallback
 
 	self:ApplyLayout()
 
-	local group = self:GetGroup()
-
 	self:SetUnit(info.unit)
 
 	self.IconCell.Cooldown:SetCooldownFromDurationObject(info.duration)
@@ -234,9 +232,7 @@ function TargetedSpellsIconDurationMixin:PostCreate(info, OnCooldownDoneCallback
 
 	self.Bar:SetValue(Private.Utils.GetCollapseValue(self))
 
-	if group ~= nil and group.GlowImportant then
-		self:ShowGlow(self:IsSpellImportant())
-	end
+	self:ApplyGlow()
 
 	self:SetStartTime(info.startTime)
 	self:SetId(info.id)
