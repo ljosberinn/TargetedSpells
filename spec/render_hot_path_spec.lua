@@ -65,6 +65,45 @@ describe("ComputeBarLayout memoisation", function()
 	end)
 end)
 
+describe("GetLayoutStamp", function()
+	it("returns the same stamp for an unmutated Elements table", function()
+		local elements = barDefaults()
+
+		assert.equals(Private.Utils.GetLayoutStamp(elements), Private.Utils.GetLayoutStamp(elements))
+	end)
+
+	it("keys on the table, so a separate copy has its own stamp", function()
+		assert.is_false(Private.Utils.GetLayoutStamp(barDefaults()) == Private.Utils.GetLayoutStamp(barDefaults()))
+	end)
+
+	it("retires the stamp on invalidation", function()
+		local elements = barDefaults()
+		local before = Private.Utils.GetLayoutStamp(elements)
+
+		Private.Utils.InvalidateLayout(elements)
+
+		assert.is_false(before == Private.Utils.GetLayoutStamp(elements))
+	end)
+
+	it("retires every stamp when another addon registers media", function()
+		local elements = barDefaults()
+		local before = Private.Utils.GetLayoutStamp(elements)
+
+		b.sharedMediaCallbacks.LibSharedMedia_Registered("LibSharedMedia_Registered", "statusbar", "Some Texture")
+
+		assert.is_false(before == Private.Utils.GetLayoutStamp(elements))
+	end)
+end)
+
+describe("ColorFromHex", function()
+	it("hands out one shared color per hex string", function()
+		local color = Private.Utils.ColorFromHex("FF112233")
+
+		assert.equals(color, Private.Utils.ColorFromHex("FF112233"))
+		assert.is_false(color == Private.Utils.ColorFromHex("FF445566"))
+	end)
+end)
+
 describe("ApplyFractionThreshold", function()
 	local function formatterStub()
 		return {

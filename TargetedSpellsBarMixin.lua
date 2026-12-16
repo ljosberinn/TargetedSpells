@@ -100,6 +100,7 @@ function TargetedSpellsBarMixin:OnLoad()
 	self.Bar:SetStatusBarTexture("")
 	self.countdownFormatter = Private.Utils.CreateCountdownFormatter()
 	self.DurationCooldown:SetCountdownFormatter(self.countdownFormatter)
+	self.DurationCooldown:SetScript("OnCooldownDone", GenerateClosure(self.OnCastCooldownDone, self))
 end
 
 function TargetedSpellsBarMixin:PositionElements()
@@ -169,18 +170,27 @@ function TargetedSpellsBarMixin:ApplyLayout()
 		return
 	end
 
-	self:SetSize(core.width, core.height)
-	self:PositionElements()
+	local stamp = Private.Utils.GetLayoutStamp(self:GetElements())
 
-	self:SetForegroundBarTexture()
-	self:SetBackgroundBarTexture()
-	self:SetBackgroundBarColor()
+	if self.appliedLayoutStamp ~= stamp then
+		self.appliedLayoutStamp = stamp
+
+		self:SetSize(core.width, core.height)
+		self:PositionElements()
+
+		self:SetForegroundBarTexture()
+		self:SetBackgroundBarTexture()
+		self:SetBackgroundBarColor()
+		self:SetFont(false)
+
+		local border = self:GetElement(Element.Border)
+		self:ApplyBorderStyle(border ~= nil and border.active ~= false and border.borderTexture or "None")
+		self:ApplyIconBorderStyle()
+	end
+
+	-- casts recolor the bar, and the release's Cooldown:Clear() re-inherits the countdown font
 	self:SetProgressBarColor()
-	self:SetFont()
-
-	local border = self:GetElement(Element.Border)
-	self:ApplyBorderStyle(border ~= nil and border.active ~= false and border.borderTexture or "None")
-	self:ApplyIconBorderStyle()
+	self:SetFont(true)
 
 	local duration = self:GetElement(Element.DurationCooldown)
 	if duration ~= nil then
@@ -215,7 +225,7 @@ function TargetedSpellsBarMixin:SetProgressBarColor()
 		return
 	end
 
-	local color = CreateColorFromHexString(core.progressBarColor)
+	local color = Private.Utils.ColorFromHex(core.progressBarColor)
 	self.ProgressBar:SetStatusBarColor(color.r, color.g, color.b, color.a)
 end
 
@@ -227,7 +237,7 @@ function TargetedSpellsBarMixin:SetPreviewBarColor()
 
 	if core.barColorMode == BarColorMode.Interruptibility then
 		local hex = Private.Utils.RollDice() and core.interruptibleColor or core.uninterruptibleColor
-		local color = CreateColorFromHexString(hex)
+		local color = Private.Utils.ColorFromHex(hex)
 
 		self.ProgressBar:SetStatusBarColor(color.r, color.g, color.b, color.a)
 	elseif core.barColorMode == BarColorMode.TargetClassColor then
@@ -251,7 +261,7 @@ function TargetedSpellsBarMixin:AdjustInterruptibleColor(isInterruptible)
 	end
 
 	local hex = isInterruptible and core.interruptibleColor or core.uninterruptibleColor
-	local color = CreateColorFromHexString(hex)
+	local color = Private.Utils.ColorFromHex(hex)
 
 	self.ProgressBar:SetStatusBarColor(color.r, color.g, color.b, color.a)
 end
@@ -273,7 +283,7 @@ function TargetedSpellsBarMixin:SetBackgroundBarColor()
 		return
 	end
 
-	local color = CreateColorFromHexString(background.backgroundColor)
+	local color = Private.Utils.ColorFromHex(background.backgroundColor)
 	self.ProgressBar.Background:SetVertexColor(color.r, color.g, color.b, color.a)
 end
 
@@ -325,8 +335,8 @@ function TargetedSpellsBarMixin:Reset()
 	self.CustomElementsFrame.InterruptShield:SetAlpha(secretwrap(1))
 	self.CustomElementsFrame.InterruptShield:Hide()
 
+	self:SetCooldownDoneCallback(nil, nil)
 	self.DurationCooldown:Clear()
-	self.DurationCooldown:SetScript("OnCooldownDone", nil)
 end
 
 function TargetedSpellsBarMixin:SetTargetMarker(raidTargetIndex)
@@ -374,6 +384,50 @@ function TargetedSpellsBarMixin:UpdateTargetName(targetName, classColor)
 	self:ApplySpellNameWidth()
 end
 
+---@param unit string
+function TargetedSpellsBarMixin:ApplyTarget(unit)
+	local core = self:GetElement(Element.ProgressBar)
+	local targetNameElement = self:GetElement(Element.TargetName)
+	local useClassColorForName = targetNameElement ~= nil and targetNameElement.useClassColor
+	local useClassColorForBar = core ~= nil and core.barColorMode == BarColorMode.TargetClassColor
+
+	---@type colorRGB?
+	local classColor = nil
+
+	if useClassColorForName or useClassColorForBar then
+		local targetClass = UnitSpellTargetClass(unit)
+
+		if targetClass then
+			classColor = C_ClassColor.GetClassColor(targetClass)
+		end
+	end
+
+	self:UpdateTargetName(UnitSpellTargetName(unit), not useClassColorForBar and classColor or nil)
+
+	if not useClassColorForBar then
+		return
+	end
+
+	if classColor then
+		self.ProgressBar:SetStatusBarColor(classColor.r, classColor.g, classColor.b, 0.75)
+	else
+		local background = self:GetElement(Element.Background)
+		local bg = Private.Utils.ColorFromHex(background and background.backgroundColor or "FF000000")
+
+		self.ProgressBar:SetStatusBarColor(
+			bg.r + (1 - bg.r) * 0.6,
+			bg.g + (1 - bg.g) * 0.6,
+			bg.b + (1 - bg.b) * 0.6,
+			0.5
+		)
+	end
+end
+
+function TargetedSpellsBarMixin:RefreshTarget(unit, duration)
+	TargetedSpellsMixin.RefreshTarget(self, unit, duration)
+	self:ApplyTarget(unit)
+end
+
 function TargetedSpellsBarMixin:PostCreate(info, OnCooldownDoneCallback)
 	self:SetUnit(info and info.unit or nil)
 	self:ApplyLayout()
@@ -393,9 +447,8 @@ function TargetedSpellsBarMixin:PostCreate(info, OnCooldownDoneCallback)
 	self:SetSpellId(info.spellId)
 	self:SetId(info.id)
 	local durationAlpha = self:SetDuration(info.duration)
-	local targetName = UnitSpellTargetName(info.unit)
 
-	self:ApplyCastAlpha(info, durationAlpha)
+	self:ApplyCastAlpha(info.unit, durationAlpha)
 	self.Bar:SetValue(Private.Utils.GetCollapseValue(self))
 
 	if group ~= nil and group.GlowImportant then
@@ -404,24 +457,9 @@ function TargetedSpellsBarMixin:PostCreate(info, OnCooldownDoneCallback)
 
 	self.ProgressBar:SetTimerDuration(info.duration, Enum.StatusBarInterpolation.Immediate, info.isChannel and 1 or 0)
 
-	local targetNameElement = self:GetElement(Element.TargetName)
-	local useClassColorForName = targetNameElement ~= nil and targetNameElement.useClassColor
+	self:ApplyTarget(info.unit)
+
 	local barColorMode = core ~= nil and core.barColorMode
-	local useClassColorForBar = barColorMode == BarColorMode.TargetClassColor
-
-	---@type colorRGB?
-	local classColor = nil
-
-	if useClassColorForName or useClassColorForBar then
-		local targetClass = UnitSpellTargetClass(info.unit)
-
-		if targetClass then
-			classColor = C_ClassColor.GetClassColor(targetClass)
-		end
-	end
-
-	self:UpdateTargetName(targetName, not useClassColorForBar and classColor or nil)
-
 	local shield = self:GetElement(Element.InterruptShield)
 	local shieldActive = shield ~= nil and shield.active
 
@@ -436,8 +474,8 @@ function TargetedSpellsBarMixin:PostCreate(info, OnCooldownDoneCallback)
 			if barColorMode == BarColorMode.Interruptibility then
 				self.ProgressBar:GetStatusBarTexture():SetVertexColorFromBoolean(
 					uninterruptible,
-					CreateColorFromHexString(core.uninterruptibleColor),
-					CreateColorFromHexString(core.interruptibleColor)
+					Private.Utils.ColorFromHex(core.uninterruptibleColor),
+					Private.Utils.ColorFromHex(core.interruptibleColor)
 				)
 			end
 
@@ -448,25 +486,7 @@ function TargetedSpellsBarMixin:PostCreate(info, OnCooldownDoneCallback)
 		end
 	end
 
-	if useClassColorForBar then
-		if classColor then
-			self.ProgressBar:SetStatusBarColor(classColor.r, classColor.g, classColor.b, 0.75)
-		else
-			local background = self:GetElement(Element.Background)
-			local bg = CreateColorFromHexString(background and background.backgroundColor or "FF000000")
-
-			self.ProgressBar:SetStatusBarColor(
-				bg.r + (1 - bg.r) * 0.6,
-				bg.g + (1 - bg.g) * 0.6,
-				bg.b + (1 - bg.b) * 0.6,
-				0.5
-			)
-		end
-	end
-
-	if OnCooldownDoneCallback ~= nil then
-		self.DurationCooldown:SetScript("OnCooldownDone", GenerateClosure(OnCooldownDoneCallback, info))
-	end
+	self:SetCooldownDoneCallback(info, OnCooldownDoneCallback)
 end
 
 function TargetedSpellsBarMixin:SetInterrupted(name, color)
@@ -509,12 +529,12 @@ function TargetedSpellsBarMixin:SetDuration(duration)
 	local element = self:GetElement(Element.DurationCooldown)
 	self:SetShowDuration(element ~= nil and element.active ~= false)
 	self.DurationCooldown:SetCooldownFromDurationObject(duration)
-	self.ProgressBar:SetTimerDuration(duration)
 
 	return TargetedSpellsMixin.SetDuration(self, duration)
 end
 
-function TargetedSpellsBarMixin:SetFont()
+---@param countdown boolean the cooldown's countdown, or the text regions
+function TargetedSpellsBarMixin:SetFont(countdown)
 	local elements = self:GetElements()
 	if elements == nil then
 		return
@@ -523,7 +543,7 @@ function TargetedSpellsBarMixin:SetFont()
 	for _, target in ipairs(BAR_FONT_REGIONS) do
 		local element = elements[target.tag]
 
-		if element ~= nil then
+		if element ~= nil and (target.countdown == true) == countdown then
 			local font = target.countdown and element.countdownFont or element.font
 			local fontSize = target.countdown and element.countdownFontSize or element.fontSize
 			local fontFlags = target.countdown and element.countdownFontFlags or element.fontFlags

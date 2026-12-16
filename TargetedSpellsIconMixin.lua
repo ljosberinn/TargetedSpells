@@ -14,6 +14,7 @@ function TargetedSpellsIconMixin:OnLoad()
 	self.countdownFormatter = Private.Utils.CreateCountdownFormatter()
 	self.Cooldown:SetCountdownFormatter(self.countdownFormatter)
 	self.Cooldown:SetCountdownFont("GameFontHighlightHugeOutline")
+	self.Cooldown:SetScript("OnCooldownDone", GenerateClosure(self.OnCastCooldownDone, self))
 	self:HideGlow()
 end
 
@@ -23,15 +24,24 @@ function TargetedSpellsIconMixin:ApplyLayout()
 		return
 	end
 
-	self:SetSize(iconElement.width, iconElement.height)
+	local stamp = Private.Utils.GetLayoutStamp(self:GetElements())
+
+	if self.appliedLayoutStamp ~= stamp then
+		self.appliedLayoutStamp = stamp
+
+		self:SetSize(iconElement.width, iconElement.height)
+		self:StyleInterruptSource()
+
+		local overlay = self:GetElement(Private.Enum.Element.Overlay)
+		self.Overlay:SetShown(overlay == nil or overlay.active ~= false)
+
+		local border = self:GetElement(Private.Enum.Element.Border)
+		self:ApplyBorderStyle(border ~= nil and border.active ~= false and border.borderTexture or "None")
+	end
+
+	-- the release's Cooldown:Clear() re-inherits the countdown font, and an interrupt turns
+	-- the swipe and countdown off, so these are reapplied on every acquire
 	self:SetFont()
-	self:StyleInterruptSource()
-
-	local overlay = self:GetElement(Private.Enum.Element.Overlay)
-	self.Overlay:SetShown(overlay == nil or overlay.active ~= false)
-
-	local border = self:GetElement(Private.Enum.Element.Border)
-	self:ApplyBorderStyle(border ~= nil and border.active ~= false and border.borderTexture or "None")
 
 	local cooldown = self:GetElement(Private.Enum.Element.Cooldown)
 	if cooldown ~= nil then
@@ -134,7 +144,7 @@ function TargetedSpellsIconMixin:PostCreate(info, OnCooldownDoneCallback)
 	self:SetSpellId(info.spellId)
 
 	local durationAlpha = self:SetDuration(info.duration)
-	self:ApplyCastAlpha(info, durationAlpha)
+	self:ApplyCastAlpha(info.unit, durationAlpha)
 
 	self.Bar:SetValue(Private.Utils.GetCollapseValue(self))
 
@@ -144,29 +154,17 @@ function TargetedSpellsIconMixin:PostCreate(info, OnCooldownDoneCallback)
 
 	self:SetStartTime(info.startTime)
 	self:SetId(info.id)
-
-	if OnCooldownDoneCallback ~= nil then
-		self.OnCooldownDoneCallback = OnCooldownDoneCallback
-		self.OnCooldownDoneClosure = GenerateClosure(OnCooldownDoneCallback, info)
-		self.Cooldown:SetScript("OnCooldownDone", self.OnCooldownDoneClosure)
-	end
+	self:SetCooldownDoneCallback(info, OnCooldownDoneCallback)
 end
 
 function TargetedSpellsIconMixin:Reset()
+	self:SetCooldownDoneCallback(nil, nil)
 	self.Cooldown:Clear()
-	self.Cooldown:SetScript("OnCooldownDone", nil)
 
 	self.InterruptSource:SetText()
 	self.InterruptSource:Hide()
 
-	local cooldown = self:GetElement(Private.Enum.Element.Cooldown)
-
 	TargetedSpellsMixin.Reset(self)
-
-	if cooldown ~= nil then
-		self:SetShowDuration(cooldown.showCountdown ~= false)
-		self.Cooldown:SetDrawSwipe(cooldown.showSwipe)
-	end
 end
 
 function TargetedSpellsIconMixin:StyleInterruptSource()

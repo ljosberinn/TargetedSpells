@@ -4,12 +4,7 @@ local _, Private = ...
 ---@class TargetedSpellsIconDurationMixin : TargetedSpellsMixin
 TargetedSpellsIconDurationMixin = CreateFromMixins(TargetedSpellsMixin)
 
----@param frame TargetedSpellsIconDurationMixin
----@param fn fun(cell: table)
-local function ForEachCell(frame, fn)
-	fn(frame.IconCell)
-	fn(frame.IconCellMirror)
-end
+local CELL_KEYS = { "IconCell", "IconCellMirror" }
 
 function TargetedSpellsIconDurationMixin:GetCoreElement()
 	return Private.Enum.Element.Icon
@@ -30,11 +25,14 @@ function TargetedSpellsIconDurationMixin:OnLoad()
 	self.durationBinding:SetFormatter(self.durationFormatter)
 	self.durationBinding:SetZeroDurationText("")
 
-	ForEachCell(self, function(cell)
+	for _, key in ipairs(CELL_KEYS) do
+		local cell = self[key]
 		cell.countdownFormatter = Private.Utils.CreateCountdownFormatter()
 		cell.Cooldown:SetCountdownFormatter(cell.countdownFormatter)
 		cell.Cooldown:SetCountdownFont("GameFontHighlightHugeOutline")
-	end)
+	end
+
+	self.IconCell.Cooldown:SetScript("OnCooldownDone", GenerateClosure(self.OnCastCooldownDone, self))
 
 	self:HideGlow()
 end
@@ -47,6 +45,8 @@ function TargetedSpellsIconDurationMixin:PositionElements()
 
 	local layout = Private.Utils.ComputeIconDurationLayout(elements)
 
+	---@param region Region
+	---@param geometry { width: number, height: number, centerX: number, centerY: number }
 	local function Place(region, geometry)
 		region:ClearAllPoints()
 		region:SetSize(geometry.width, geometry.height)
@@ -67,29 +67,41 @@ function TargetedSpellsIconDurationMixin:ApplyLayout()
 		return
 	end
 
-	local layout = Private.Utils.ComputeIconDurationLayout(elements)
-	self:SetSize(layout.totalWidth, iconElement.height)
+	local stamp = Private.Utils.GetLayoutStamp(elements)
 
-	self:PositionElements()
+	if self.appliedLayoutStamp ~= stamp then
+		self.appliedLayoutStamp = stamp
+
+		local layout = Private.Utils.ComputeIconDurationLayout(elements)
+		self:SetSize(layout.totalWidth, iconElement.height)
+
+		self:PositionElements()
+		self:SetDurationFont()
+
+		local overlay = self:GetElement(Private.Enum.Element.Overlay)
+		local shown = overlay == nil or overlay.active ~= false
+
+		self.IconCell.Overlay:SetShown(shown)
+		self.IconCellMirror.Overlay:SetShown(shown)
+
+		local border = self:GetElement(Private.Enum.Element.Border)
+		self:ApplyBorderStyle(border ~= nil and border.active ~= false and border.borderTexture or "None")
+	end
+
+	-- the release's Cooldown:Clear() re-inherits the countdown font, and an interrupt turns
+	-- the swipe and countdown off, so these are reapplied on every acquire
 	self:SetFont()
-
-	local overlay = self:GetElement(Private.Enum.Element.Overlay)
-	local shown = overlay == nil or overlay.active ~= false
-
-	local border = self:GetElement(Private.Enum.Element.Border)
-	self:ApplyBorderStyle(border ~= nil and border.active ~= false and border.borderTexture or "None")
 
 	local cooldown = self:GetElement(Private.Enum.Element.Cooldown)
 
-	ForEachCell(self, function(cell)
-		cell.Overlay:SetShown(shown)
-
-		if cooldown ~= nil then
+	if cooldown ~= nil then
+		for _, key in ipairs(CELL_KEYS) do
+			local cell = self[key]
 			cell.Cooldown:SetHideCountdownNumbers(cooldown.showCountdown == false)
 			cell.Cooldown:SetDrawSwipe(cooldown.showSwipe)
 			Private.Utils.ApplyFractionThreshold(cell.countdownFormatter, cooldown.fractionThreshold)
 		end
-	end)
+	end
 
 	local duration = self:GetElement(Private.Enum.Element.Duration)
 	if duration ~= nil then
@@ -106,21 +118,20 @@ function TargetedSpellsIconDurationMixin:ApplyBorderStyle(styleName)
 
 	local box = { width = iconElement.width, height = iconElement.height }
 
-	ForEachCell(self, function(cell)
+	for _, key in ipairs(CELL_KEYS) do
 		Private.Utils.ApplyBorderStyle(
-			cell --[[@as TargetedSpellsBorderFrame]],
+			self[key] --[[@as TargetedSpellsBorderFrame]],
 			styleName,
 			box,
 			border and border.borderSize,
 			border and border.borderColor
 		)
-	end)
+	end
 end
 
 function TargetedSpellsIconDurationMixin:HideGlow()
-	ForEachCell(self, function(cell)
-		self:HideGlowOn(cell)
-	end)
+	self:HideGlowOn(self.IconCell)
+	self:HideGlowOn(self.IconCellMirror)
 end
 
 ---@param isImportant boolean secret — only ever fed to SetAlphaFromBoolean, never branched on
@@ -131,9 +142,9 @@ function TargetedSpellsIconDurationMixin:ShowGlow(isImportant)
 		return
 	end
 
-	ForEachCell(self, function(cell)
-		self:ShowGlowOn(cell, iconElement.width, iconElement.height, group.GlowType, isImportant)
-	end)
+	for _, key in ipairs(CELL_KEYS) do
+		self:ShowGlowOn(self[key], iconElement.width, iconElement.height, group.GlowType, isImportant)
+	end
 end
 
 function TargetedSpellsIconDurationMixin:SetIconTexture(texture)
@@ -147,15 +158,13 @@ function TargetedSpellsIconDurationMixin:SetInterrupted(name, color)
 	self.IconCellMirror.InterruptIcon:Show()
 	self.IconCellMirror.Icon:SetDesaturated(true)
 
-	ForEachCell(self, function(cell)
-		cell.Cooldown:SetDrawSwipe(false)
-	end)
+	self.IconCell.Cooldown:SetDrawSwipe(false)
+	self.IconCellMirror.Cooldown:SetDrawSwipe(false)
 end
 
 function TargetedSpellsIconDurationMixin:SetShowDuration(showDuration)
-	ForEachCell(self, function(cell)
-		cell.Cooldown:SetHideCountdownNumbers(not showDuration)
-	end)
+	self.IconCell.Cooldown:SetHideCountdownNumbers(not showDuration)
+	self.IconCellMirror.Cooldown:SetHideCountdownNumbers(not showDuration)
 
 	self.durationBinding:SetEnabled(showDuration)
 end
@@ -186,7 +195,8 @@ function TargetedSpellsIconDurationMixin:OnSizeChanged()
 	local horizontalInset = 0.15 * iconElement.width
 	local verticalInset = 0.15 * iconElement.height
 
-	ForEachCell(self, function(cell)
+	for _, key in ipairs(CELL_KEYS) do
+		local cell = self[key]
 		cell.Icon:SetTexCoord(unpack(coordinates))
 
 		local topleftRelativePoint = select(2, cell.Overlay:GetPointByName("TOPLEFT"))
@@ -195,7 +205,7 @@ function TargetedSpellsIconDurationMixin:OnSizeChanged()
 
 		cell.Overlay:SetPoint("TOPLEFT", topleftRelativePoint, "TOPLEFT", -horizontalInset, verticalInset)
 		cell.Overlay:SetPoint("BOTTOMRIGHT", bottomrightRelativePoint, "BOTTOMRIGHT", verticalInset, -verticalInset)
-	end)
+	end
 
 	self:PositionElements()
 end
@@ -211,9 +221,8 @@ function TargetedSpellsIconDurationMixin:PostCreate(info, OnCooldownDoneCallback
 
 	self:SetUnit(info.unit)
 
-	ForEachCell(self, function(cell)
-		cell.Cooldown:SetCooldownFromDurationObject(info.duration)
-	end)
+	self.IconCell.Cooldown:SetCooldownFromDurationObject(info.duration)
+	self.IconCellMirror.Cooldown:SetCooldownFromDurationObject(info.duration)
 
 	self.durationBinding:SetDuration(info.duration)
 	self.durationBinding:SetEnabled(true)
@@ -221,7 +230,7 @@ function TargetedSpellsIconDurationMixin:PostCreate(info, OnCooldownDoneCallback
 	self:SetSpellId(info.spellId)
 
 	local durationAlpha = self:SetDuration(info.duration)
-	self:ApplyCastAlpha(info, durationAlpha)
+	self:ApplyCastAlpha(info.unit, durationAlpha)
 
 	self.Bar:SetValue(Private.Utils.GetCollapseValue(self))
 
@@ -231,77 +240,66 @@ function TargetedSpellsIconDurationMixin:PostCreate(info, OnCooldownDoneCallback
 
 	self:SetStartTime(info.startTime)
 	self:SetId(info.id)
+	self:SetCooldownDoneCallback(info, OnCooldownDoneCallback)
+end
 
-	if OnCooldownDoneCallback ~= nil then
-		self.OnCooldownDoneCallback = OnCooldownDoneCallback
-		self.OnCooldownDoneClosure = GenerateClosure(OnCooldownDoneCallback, info)
-		self.IconCell.Cooldown:SetScript("OnCooldownDone", self.OnCooldownDoneClosure)
+function TargetedSpellsIconDurationMixin:SetDurationFont()
+	local duration = self:GetElement(Private.Enum.Element.Duration)
+
+	if duration == nil then
+		return
+	end
+
+	Private.Utils.SetFontIfChanged(
+		self.Duration,
+		duration.countdownFont,
+		duration.countdownFontSize,
+		duration.countdownFontFlags[Private.Enum.FontFlags.OUTLINE] and "OUTLINE" or ""
+	)
+
+	if duration.countdownFontFlags[Private.Enum.FontFlags.SHADOW] then
+		self.Duration:SetShadowOffset(1, -1)
+		self.Duration:SetShadowColor(0, 0, 0, 1)
+	else
+		self.Duration:SetShadowOffset(0, 0)
 	end
 end
 
 function TargetedSpellsIconDurationMixin:SetFont()
-	local duration = self:GetElement(Private.Enum.Element.Duration)
-
-	if duration ~= nil then
-		Private.Utils.SetFontIfChanged(
-			self.Duration,
-			duration.countdownFont,
-			duration.countdownFontSize,
-			duration.countdownFontFlags[Private.Enum.FontFlags.OUTLINE] and "OUTLINE" or ""
-		)
-
-		if duration.countdownFontFlags[Private.Enum.FontFlags.SHADOW] then
-			self.Duration:SetShadowOffset(1, -1)
-			self.Duration:SetShadowColor(0, 0, 0, 1)
-		else
-			self.Duration:SetShadowOffset(0, 0)
-		end
-	end
-
 	local cooldown = self:GetElement(Private.Enum.Element.Cooldown)
 	if cooldown == nil then
 		return
 	end
 
-	ForEachCell(self, function(cell)
-		local fontString = cell.Cooldown:GetCountdownFontString()
+	local fontFlags = cooldown.countdownFontFlags[Private.Enum.FontFlags.OUTLINE] and "OUTLINE" or ""
+	local hasShadow = cooldown.countdownFontFlags[Private.Enum.FontFlags.SHADOW]
 
-		Private.Utils.SafelySetFont(
-			fontString,
-			cooldown.countdownFont,
-			cooldown.countdownFontSize,
-			cooldown.countdownFontFlags[Private.Enum.FontFlags.OUTLINE] and "OUTLINE" or ""
-		)
+	for _, key in ipairs(CELL_KEYS) do
+		local fontString = self[key].Cooldown:GetCountdownFontString()
 
-		if cooldown.countdownFontFlags[Private.Enum.FontFlags.SHADOW] then
+		Private.Utils.SafelySetFont(fontString, cooldown.countdownFont, cooldown.countdownFontSize, fontFlags)
+
+		if hasShadow then
 			fontString:SetShadowOffset(1, -1)
 			fontString:SetShadowColor(0, 0, 0, 1)
 		else
 			fontString:SetShadowOffset(0, 0)
 		end
-	end)
+	end
 end
 
 function TargetedSpellsIconDurationMixin:Reset()
 	self.durationBinding:SetEnabled(false)
 	self.Duration:SetText("")
 
-	local cooldown = self:GetElement(Private.Enum.Element.Cooldown)
+	self:SetCooldownDoneCallback(nil, nil)
+	self.IconCell.Cooldown:Clear()
+	self.IconCellMirror.Cooldown:Clear()
 
-	ForEachCell(self, function(cell)
-		cell.Cooldown:Clear()
-		cell.Cooldown:SetScript("OnCooldownDone", nil)
-	end)
-
-	self.IconCellMirror.InterruptIcon:Hide()
-	self.IconCellMirror.Icon:SetDesaturated(false)
+	if self.wasInterrupted then
+		self.IconCellMirror.InterruptIcon:Hide()
+		self.IconCellMirror.Icon:SetDesaturated(false)
+	end
 
 	TargetedSpellsMixin.Reset(self)
-
-	if cooldown ~= nil then
-		ForEachCell(self, function(cell)
-			cell.Cooldown:SetHideCountdownNumbers(cooldown.showCountdown == false)
-			cell.Cooldown:SetDrawSwipe(cooldown.showSwipe)
-		end)
-	end
 end
