@@ -241,16 +241,30 @@ describe("GroupController:RefreshTargetForUnit", function()
 		}
 	end
 
-	it("refreshes only the unit's frames that are not lingering after an interrupt", function()
+	it("refreshes the unit's live frame even when a lingering interrupted one precedes it", function()
 		local log = {}
-		local live = MakeFrame("nameplate1", false, log)
-		local lingering = MakeFrame("nameplate1", true, log)
 		local other = MakeFrame("nameplate2", false, log)
+		local lingering = MakeFrame("nameplate1", true, log)
+		local live = MakeFrame("nameplate1", false, log)
 
-		GroupController.RefreshTargetForUnit({ frames = { live, lingering, other } }, "nameplate1", duration)
+		GroupController.RefreshTargetForUnit({ frames = { other, lingering, live } }, "nameplate1", duration)
 
 		assert.equals(1, #log)
 		assert.equals(live, log[1].frame)
 		assert.equals(duration, log[1].duration)
+	end)
+
+	it("stops looking once the live frame was refreshed", function()
+		local log = {}
+		local live = MakeFrame("nameplate1", false, log)
+		local unvisited = {
+			GetUnit = function()
+				error("visited a frame past the match")
+			end,
+		}
+
+		GroupController.RefreshTargetForUnit({ frames = { live, unvisited } }, "nameplate1", duration)
+
+		assert.equals(1, #log)
 	end)
 end)
