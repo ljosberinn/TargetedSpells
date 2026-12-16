@@ -31,6 +31,8 @@ local driver = capturedDriver
 -- it — ids only, never frames); self.controllers holds the frames the Driver routes to.
 local function resetDriver()
 	driver.unitGroups = {}
+	driver.unitCastIds = {}
+	driver.unitTargetClasses = {}
 	driver.dirtyGroups = {}
 	driver.controllers = {}
 end

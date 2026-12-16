@@ -110,6 +110,7 @@ end
 
 local function ResetDriver()
 	driver.shards = {}
+	driver.idleUnits = {}
 	driver.frame = MakeFrame()
 	driver.OnFrameEventClosure = function() end
 	SetCapabilities()

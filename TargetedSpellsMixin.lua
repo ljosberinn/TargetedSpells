@@ -332,17 +332,43 @@ function TargetedSpellsMixin:SetInterrupted(name, color)
 	self:HideGlow()
 end
 
-function TargetedSpellsMixin:Reset()
-	self:SetParent(UIParent)
-	self.Bar:ClearAllPoints()
-	self.Bar:SetParent(self)
-	self.boundBarParent = nil
-	self:ClearAllPoints()
+-- The cooldown's OnCooldownDone script is bound once per frame; swapping it per cast would
+-- cost a closure and two script changes for every acquire and release.
+---@param info SpellCastInfo?
+---@param callback fun(info: SpellCastInfo)?
+function TargetedSpellsMixin:SetCooldownDoneCallback(info, callback)
+	self.castInfo = info
+	self.OnCooldownDoneCallback = callback
+end
 
-	self.wasInterrupted = false
-	self.doNotHideBefore = nil
-	self.InterruptIcon:Hide()
-	self.Icon:SetDesaturated(false)
+function TargetedSpellsMixin:OnCastCooldownDone()
+	local callback = self.OnCooldownDoneCallback
+
+	if callback ~= nil then
+		callback(self.castInfo)
+	end
+end
+
+function TargetedSpellsMixin:Reset()
+	self.Bar:ClearAllPoints()
+	self.anchoredTo = nil
+
+	-- Still parented to its Bar, the frame stays bound to its spine so reacquiring it for the
+	-- same group skips the rebind; only its link in the chain is dropped. Anything else, like
+	-- the Designer's preview, moved it out of the chain and gets it fully unbound.
+	if self:GetParent() ~= self.Bar then
+		self:SetParent(UIParent)
+		self.Bar:SetParent(self)
+		self.boundBarParent = nil
+		self:ClearAllPoints()
+	end
+
+	if self.wasInterrupted then
+		self.wasInterrupted = false
+		self.doNotHideBefore = nil
+		self.InterruptIcon:Hide()
+		self.Icon:SetDesaturated(false)
+	end
 
 	self:HideGlow()
 
@@ -357,9 +383,14 @@ end
 function TargetedSpellsMixin:SetShowDuration(showDuration)
 end
 
+---@param duration DurationObject
+---@return number
+local function EvaluateDurationAlpha(duration)
+	return Private.IsTwelvePointTwoOrLater and 1 or duration:EvaluateRemainingDuration(Private.Utils.IsLongCastCurve)
+end
+
 function TargetedSpellsMixin:SetDuration(duration)
-	local alpha = Private.IsTwelvePointTwoOrLater and 1
-		or duration:EvaluateRemainingDuration(Private.Utils.IsLongCastCurve)
+	local alpha = EvaluateDurationAlpha(duration)
 	self:SetAlpha(alpha)
 	self.Bar:SetValue(alpha)
 
@@ -367,9 +398,9 @@ function TargetedSpellsMixin:SetDuration(duration)
 end
 
 -- Apply filter alpha without branching on secret booleans.
----@param info SpellCastInfo
+---@param unit string
 ---@param durationAlpha number
-function TargetedSpellsMixin:ApplyCastAlpha(info, durationAlpha)
+function TargetedSpellsMixin:ApplyCastAlpha(unit, durationAlpha)
 	local group = self:GetGroup()
 	local onlyImportant = group ~= nil and group.OnlyImportant and not Private.IsTwelvePointTwoOrLater
 
@@ -379,17 +410,26 @@ function TargetedSpellsMixin:ApplyCastAlpha(info, durationAlpha)
 		shownAlpha = C_CurveUtil.EvaluateColorValueFromBoolean(self:IsSpellImportant(), 0, durationAlpha)
 	end
 
-	local targetName = UnitSpellTargetName(info.unit)
+	local targetName = UnitSpellTargetName(unit)
 	local wantsPlayer = group ~= nil and group.Filter[Private.Enum.TargetClass.Player]
 	local wantsPartyMember = group ~= nil and group.Filter[Private.Enum.TargetClass.PartyMember]
 
 	if targetName ~= nil and wantsPlayer and not wantsPartyMember then
-		self:SetAlphaFromBoolean(PlayerIsSpellTarget(info.unit, "player"), shownAlpha, 0)
+		self:SetAlphaFromBoolean(PlayerIsSpellTarget(unit, "player"), shownAlpha, 0)
 	elseif targetName ~= nil and wantsPartyMember and not wantsPlayer then
-		self:SetAlphaFromBoolean(PlayerIsSpellTarget(info.unit, "player"), 0, shownAlpha)
+		self:SetAlphaFromBoolean(PlayerIsSpellTarget(unit, "player"), 0, shownAlpha)
 	elseif onlyImportant then
 		self:SetAlphaFromBoolean(self:IsSpellImportant(), durationAlpha, 0)
 	else
 		self:SetAlpha(shownAlpha)
 	end
+end
+
+-- The cast kept its target class, so only who it targets changed; the frame keeps its slot
+-- and the collapse value carries any alpha change through the layout chain.
+---@param unit string
+---@param duration DurationObject
+function TargetedSpellsMixin:RefreshTarget(unit, duration)
+	self:ApplyCastAlpha(unit, EvaluateDurationAlpha(duration))
+	self.Bar:SetValue(Private.Utils.GetCollapseValue(self))
 end

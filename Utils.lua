@@ -7,12 +7,27 @@ local LibSharedMedia = LibStub("LibSharedMedia-3.0")
 Private.Utils = {}
 
 function Private.Utils.SafelySetFont(fontString, font, fontSize, fontFlags)
-	local ok = pcall(function()
-		fontString:SetFont(font, fontSize, fontFlags)
-	end)
-
-	if not ok then
+	if not pcall(fontString.SetFont, fontString, font, fontSize, fontFlags) then
 		fontString:SetFont("Fonts\\FRIZQT__.TTF", fontSize, fontFlags)
+	end
+end
+
+do
+	---@type table<string, colorRGBA>
+	local colorByHex = setmetatable({}, { __mode = "v" })
+
+	-- shared between callers, so the returned color must never be mutated
+	---@param hex string
+	---@return colorRGBA
+	function Private.Utils.ColorFromHex(hex)
+		local color = colorByHex[hex]
+
+		if color == nil then
+			color = CreateColorFromHexString(hex)
+			colorByHex[hex] = color
+		end
+
+		return color
 	end
 end
 
@@ -59,7 +74,7 @@ function Private.Utils.ApplyElementTextColor(region, element)
 		return
 	end
 
-	local color = CreateColorFromHexString(element.textColor)
+	local color = Private.Utils.ColorFromHex(element.textColor)
 	region:SetTextColor(color.r, color.g, color.b, color.a)
 end
 
@@ -209,7 +224,7 @@ do
 		frame.appliedBorderSize = borderSize
 		frame.appliedBorderColor = borderColorHex
 
-		local borderColor = borderColorHex and CreateColorFromHexString(borderColorHex)
+		local borderColor = borderColorHex and Private.Utils.ColorFromHex(borderColorHex)
 
 		if styleName == "Solid" then
 			frame.BorderTopLeft:Hide()
@@ -571,13 +586,36 @@ local BAR_TEXTS = {
 
 ---@type table<table, table<any, any>>
 local layoutCache = setmetatable({}, { __mode = "k" })
+---@type table<table, table>
+local layoutStamps = setmetatable({}, { __mode = "k" })
 
 ---@param elements table<Element, table<string, any>>?
 function Private.Utils.InvalidateLayout(elements)
 	if elements ~= nil then
 		layoutCache[elements] = nil
+		layoutStamps[elements] = nil
 	end
 end
+
+-- Identifies one revision of an Elements table; InvalidateLayout retires it, so a frame
+-- holding the current stamp already shows that revision's static layout.
+---@param elements table<Element, table<string, any>>
+---@return table
+function Private.Utils.GetLayoutStamp(elements)
+	local stamp = layoutStamps[elements]
+
+	if stamp == nil then
+		stamp = {}
+		layoutStamps[elements] = stamp
+	end
+
+	return stamp
+end
+
+-- the static layout resolves media names once, so media another addon registers later must retire every stamp
+LibSharedMedia.RegisterCallback(Private, "LibSharedMedia_Registered", function()
+	table.wipe(layoutStamps)
+end)
 
 ---@param elements table<Element, table<string, any>>
 ---@return table<any, any> layout keyed by Element plus `gutterWidth`/`barWidth`
@@ -799,50 +837,78 @@ function Private.Utils.AdjustLayout(
 )
 	---@type Texture?
 	local prevStatusBarTexture = nil
+	-- a bound Bar's level only moves with its parent's, so one read covers the whole chain
+	local parentLevel = barParent:GetFrameLevel()
 
 	for _, frame in ipairs(frames) do
+		local bar = frame.Bar
+		local texture = frame.spineTexture
+
+		if texture == nil then
+			texture = bar:GetStatusBarTexture()
+			frame.spineTexture = texture
+		end
+
 		if
 			frame.boundBarParent ~= barParent
 			or frame.boundX ~= layouting.x
 			or frame.boundY ~= layouting.y
 			or frame.boundIsHorizontal ~= layouting.isHorizontal
 			or frame.boundIsGrowEnd ~= layouting.isGrowEnd
-			or frame.boundBarLevel ~= frame.Bar:GetFrameLevel()
+			or frame.boundParentLevel ~= parentLevel
 		then
 			if layouting.isHorizontal then
-				frame.Bar:SetSize(layouting.x, layouting.y)
+				bar:SetSize(layouting.x, layouting.y)
 			else
-				frame.Bar:SetSize(layouting.y, layouting.x)
+				bar:SetSize(layouting.y, layouting.x)
 			end
 
-			frame.Bar:SetOrientation(layouting.orientation)
-			frame.Bar:SetReverseFill(layouting.isGrowEnd)
-			frame.Bar:SetParent(barParent)
-			frame:SetParent(frame.Bar)
-			frame:SetFrameLevel(frame.Bar:GetFrameLevel() + 10)
+			bar:SetOrientation(layouting.orientation)
+			bar:SetReverseFill(layouting.isGrowEnd)
+			bar:SetParent(barParent)
+			frame:SetParent(bar)
+			frame:SetFrameLevel(bar:GetFrameLevel() + 10)
+
+			frame:ClearAllPoints()
+			frame:SetPoint(layouting.originPoint, texture, layouting.originPoint)
 
 			frame.boundBarParent = barParent
 			frame.boundX = layouting.x
 			frame.boundY = layouting.y
 			frame.boundIsHorizontal = layouting.isHorizontal
 			frame.boundIsGrowEnd = layouting.isGrowEnd
-			frame.boundBarLevel = frame.Bar:GetFrameLevel()
+			frame.boundParentLevel = parentLevel
+			frame.anchoredTo = nil
 		end
 
-		local texture = frame.Bar:GetStatusBarTexture()
-		frame:ClearAllPoints()
-		frame:SetPoint(layouting.originPoint, texture, layouting.originPoint)
+		-- re-anchoring only the links that changed is cycle-free: every predecessor has
+		-- already been settled into the chain by the time its successor anchors to it
+		local isFirst = prevStatusBarTexture == nil
+		local anchor = isFirst and barParent or prevStatusBarTexture
 
-		frame.Bar:ClearAllPoints()
-		frame.Bar:SetValue(Private.Utils.GetCollapseValue(frame))
+		if
+			frame.anchoredTo ~= anchor
+			or isFirst and (
+				frame.anchoredPoint ~= firstAnchorPoint
+				or frame.anchoredX ~= firstOffsetX
+				or frame.anchoredY ~= firstOffsetY
+			)
+		then
+			bar:ClearAllPoints()
 
-		if prevStatusBarTexture == nil then
-			frame.Bar:SetPoint(layouting.originPoint, barParent, firstAnchorPoint, firstOffsetX, firstOffsetY)
-		else
-			frame.Bar:SetPoint(layouting.originPoint, prevStatusBarTexture, layouting.relativePoint, 0, 0)
+			if isFirst then
+				bar:SetPoint(layouting.originPoint, barParent, firstAnchorPoint, firstOffsetX, firstOffsetY)
+			else
+				bar:SetPoint(layouting.originPoint, prevStatusBarTexture, layouting.relativePoint, 0, 0)
+			end
+
+			frame:Show()
+
+			frame.anchoredTo = anchor
+			frame.anchoredPoint = firstAnchorPoint
+			frame.anchoredX = firstOffsetX
+			frame.anchoredY = firstOffsetY
 		end
-
-		frame:Show()
 
 		prevStatusBarTexture = texture
 	end

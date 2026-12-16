@@ -123,6 +123,8 @@
 ---@field ComputeElementExtent fun(elements: table<Element, table<string, any>>): { width: number, height: number, offsetX: number, offsetY: number }
 ---@field ApplyElementText fun(region: FontString, element: table<string, any>, text: string, classColor: colorRGB?)
 ---@field ApplyElementTextColor fun(region: FontString, element: table<string, any>)
+---@field ColorFromHex fun(hex: string): colorRGBA shared, never mutate
+---@field GetLayoutStamp fun(elements: table<Element, table<string, any>>?): table identity changes whenever the elements are invalidated
 
 ---@class TargetedSpellsElementRecord
 ---@field setting string
@@ -365,14 +367,26 @@
 ---@field private elapsed number
 ---@field protected wasInterrupted boolean
 ---@field private doNotHideBefore number?
---- the spine binding Utils.AdjustLayout last applied to this frame; cleared by Reset so a
---- pooled frame always rebinds (see the stamp there)
+--- the spine binding Utils.AdjustLayout last applied to this frame; kept across a release so a
+--- frame reacquired for the same group skips the rebind
 ---@field boundBarParent Frame?
 ---@field boundX number?
 ---@field boundY number?
 ---@field boundIsHorizontal boolean?
 ---@field boundIsGrowEnd boolean?
----@field boundBarLevel number?
+---@field boundParentLevel number?
+--- the predecessor link Utils.AdjustLayout last anchored the Bar to; Reset drops it
+---@field anchoredTo Region?
+---@field anchoredPoint FramePoint?
+---@field anchoredX number?
+---@field anchoredY number?
+---@field spineTexture Texture?
+---@field appliedLayoutStamp table? the Utils.GetLayoutStamp whose static layout this frame shows
+---@field castInfo SpellCastInfo?
+---@field OnCooldownDoneCallback fun(info: SpellCastInfo)?
+---@field SetCooldownDoneCallback fun(self: TargetedSpellsMixin, info: SpellCastInfo?, callback: fun(info: SpellCastInfo)?)
+---@field OnCastCooldownDone fun(self: TargetedSpellsMixin)
+---@field RefreshTarget fun(self: TargetedSpellsMixin, unit: string, duration: DurationObject)
 ---@field Bar StatusBar
 ---@field Icon Texture
 ---@field InterruptIcon Texture
@@ -412,14 +426,12 @@
 ---@field SetShowDuration fun(self: TargetedSpellsMixin, showDuration: boolean)
 ---@field SetIconTexture fun(self: TargetedSpellsMixin, texture: number|string?)
 ---@field SetDuration fun(self: TargetedSpellsMixin, duration: DurationObject): number
----@field ApplyCastAlpha fun(self: TargetedSpellsMixin, info: SpellCastInfo, durationAlpha: number)
+---@field ApplyCastAlpha fun(self: TargetedSpellsMixin, unit: string, durationAlpha: number)
 
 ---@class TargetedSpellsIconMixin : TargetedSpellsMixin
 ---@field private Overlay Texture
 ---@field Cooldown ExtendedCooldownTypes
 ---@field private InterruptSource TargetedSpellsStampedFontString
----@field OnCooldownDoneCallback fun(info: SpellCastInfo)
----@field OnCooldownDoneClosure fun()
 ---@field private BorderSolidTop Texture
 ---@field private BorderSolidBottom Texture
 ---@field private BorderSolidLeft Texture
@@ -467,8 +479,6 @@
 ---@field Duration TargetedSpellsStampedFontString
 ---@field durationFormatter NumericFormatter
 ---@field durationBinding DurationTextBinding
----@field OnCooldownDoneCallback fun(info: SpellCastInfo)
----@field OnCooldownDoneClosure fun()
 ---@field OnLoad fun(self: TargetedSpellsIconDurationMixin)
 ---@field PositionElements fun(self: TargetedSpellsIconDurationMixin)
 ---@field ApplyLayout fun(self: TargetedSpellsIconDurationMixin)
@@ -478,6 +488,7 @@
 ---@field PostCreate fun(self: TargetedSpellsIconDurationMixin, info: SpellCastInfo?, OnCooldownDoneCallback: fun(info: SpellCastInfo))
 ---@field Reset fun(self: TargetedSpellsIconDurationMixin)
 ---@field SetFont fun(self: TargetedSpellsIconDurationMixin)
+---@field SetDurationFont fun(self: TargetedSpellsIconDurationMixin)
 ---@field GetCoreElement fun(self: TargetedSpellsIconDurationMixin): Element
 ---@field HideGlow fun(self: TargetedSpellsIconDurationMixin)
 ---@field ShowGlow fun(self: TargetedSpellsIconDurationMixin, isImportant: boolean)
@@ -508,7 +519,9 @@
 ---@field Reset fun(self: TargetedSpellsBarMixin)
 ---@field PostCreate fun(self: TargetedSpellsBarMixin, info: SpellCastInfo?, OnCooldownDoneCallback: fun(info: SpellCastInfo)?)
 ---@field SetShowDuration fun(self: TargetedSpellsBarMixin, showDuration: boolean)
----@field SetFont fun(self: TargetedSpellsBarMixin)
+---@field SetFont fun(self: TargetedSpellsBarMixin, countdown: boolean)
+---@field ApplyTarget fun(self: TargetedSpellsBarMixin, unit: string)
+---@field RefreshTarget fun(self: TargetedSpellsBarMixin, unit: string, duration: DurationObject)
 ---@field SetDuration fun(self: TargetedSpellsBarMixin, duration: DurationObject): number
 ---@field SetForegroundBarTexture fun(self: TargetedSpellsBarMixin)
 ---@field SetBackgroundBarTexture fun(self: TargetedSpellsBarMixin)
@@ -574,6 +587,7 @@
 ---@field ReleaseAll fun(self: TargetedSpellsGroupController)
 ---@field SetInterruptibleForUnit fun(self: TargetedSpellsGroupController, unit: string, isInterruptible: boolean)
 ---@field UpdateTargetMarkers fun(self: TargetedSpellsGroupController)
+---@field RefreshTargetForUnit fun(self: TargetedSpellsGroupController, unit: string, duration: DurationObject)
 ---@field MarkInterruptedForUnit fun(self: TargetedSpellsGroupController, unit: string, interruptName: string?, interruptColor: colorRGB?): boolean
 ---@field Relayout fun(self: TargetedSpellsGroupController)
 ---@field Reconfigure fun(self: TargetedSpellsGroupController, group: TargetedSpellsGroup)
@@ -609,7 +623,13 @@
 ---@field GetCapabilities fun(self: TargetedSpellsDriver): TargetedSpellsGroupCapabilities
 ---@field InvalidateCapabilities fun(self: TargetedSpellsDriver)
 ---@field AnyGroupLoadConditionsAllow fun(self: TargetedSpellsDriver): boolean
----@field GetTargetClasses fun(self: TargetedSpellsDriver, info: SpellCastInfo): table<TargetClass, boolean>
+---@field GetTargetClasses fun(self: TargetedSpellsDriver, unit: string): table<TargetClass, boolean>
+---@field unitCastIds table<string, number|string> unit -> id of the cast its frames show, the stamp for in-place retargets
+---@field unitTargetClasses table<string, table<TargetClass, boolean>> unit -> target classes its frames were routed by
+---@field idleUnits table<string, true> units known not to be casting; skips UNIT_TARGET until their next cast start
+---@field unitTargetTokens table<string, string> unit -> its "<unit>target" token
+---@field TryRefreshTargetInPlace fun(self: TargetedSpellsDriver, unit: string, castId: number|string|nil, targetClasses: table<TargetClass, boolean>, duration: DurationObject): boolean
+---@field ForgetCasts fun(self: TargetedSpellsDriver)
 ---@field ProcessInfo fun(self: TargetedSpellsDriver, info: SpellCastInfo): integer
 ---@field ReleaseAllOwnFrames fun(self: TargetedSpellsDriver)
 ---@field RefreshGroup fun(self: TargetedSpellsDriver, group: TargetedSpellsGroup)

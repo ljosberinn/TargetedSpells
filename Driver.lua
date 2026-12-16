@@ -8,6 +8,14 @@ function TargetedSpellsDriver:Init()
 	self.delay = 0.2
 	---@type table<string, table<integer, boolean>>
 	self.unitGroups = {}
+	---@type table<string, number>
+	self.unitCastIds = {}
+	---@type table<string, table<TargetClass, boolean>>
+	self.unitTargetClasses = {}
+	---@type table<string, boolean>
+	self.idleUnits = {}
+	---@type table<string, string>
+	self.unitTargetTokens = {}
 	self.dirtyGroups = {}
 	---@type TargetedSpellsGroup[]
 	self.matchingGroups = {}
@@ -142,6 +150,9 @@ function TargetedSpellsDriver:SetupFrame(isBoot)
 
 	local capabilities = self:GetCapabilities()
 
+	-- cast starts may go unseen while events are being re-registered
+	table.wipe(self.idleUnits)
+
 	if not capabilities.enabled then
 		self.frame:UnregisterAllEvents()
 		self.frame:SetScript("OnEvent", nil)
@@ -195,8 +206,8 @@ do
 		[Private.Enum.TargetClass.PartyMember] = true
 	}
 
-	function TargetedSpellsDriver:GetTargetClasses(info)
-		local targetName = UnitSpellTargetName(info.unit)
+	function TargetedSpellsDriver:GetTargetClasses(unit)
+		local targetName = UnitSpellTargetName(unit)
 
 		if targetName == nil then
 			return nobody
@@ -222,7 +233,9 @@ function TargetedSpellsDriver:ProcessInfo(info)
 		self:ReleaseFrameForUnit(unit, false, nil, dirtyGroups)
 	end
 
-	info.targetClasses = self:GetTargetClasses(info)
+	if info.targetClasses == nil then
+		info.targetClasses = self:GetTargetClasses(unit)
+	end
 
 	local count = 0
 
@@ -239,11 +252,41 @@ function TargetedSpellsDriver:ProcessInfo(info)
 
 	if count == 0 then
 		self:ReleaseFrameForUnit(unit, true, nil, dirtyGroups)
+	else
+		self.unitCastIds[unit] = info.id
+		self.unitTargetClasses[unit] = info.targetClasses
 	end
 
 	self:RepositionFrames(dirtyGroups)
 
 	return count
+end
+
+-- A retarget that keeps the cast and its target class matches exactly the groups already
+-- displaying it, so only the target-dependent visuals need refreshing.
+---@return boolean refreshed
+function TargetedSpellsDriver:TryRefreshTargetInPlace(unit, castId, targetClasses, duration)
+	local groups = self.unitGroups[unit]
+
+	if
+		groups == nil
+		or castId == nil
+		or self.unitCastIds[unit] ~= castId
+		or self.unitTargetClasses[unit] ~= targetClasses
+	then
+		return false
+	end
+
+	for groupId in pairs(groups) do
+		self.controllers[groupId]:RefreshTargetForUnit(unit, duration)
+	end
+
+	return true
+end
+
+function TargetedSpellsDriver:ForgetCasts()
+	table.wipe(self.unitCastIds)
+	table.wipe(self.unitTargetClasses)
 end
 
 ---@param dirtyGroups table<integer, boolean>? nil = all controllers; otherwise the set to scope to
@@ -273,6 +316,9 @@ function TargetedSpellsDriver:ReleaseFrameForUnit(unit, removeUnit, id, dirtyGro
 	if groups == nil then
 		return false
 	end
+
+	self.unitCastIds[unit] = nil
+	self.unitTargetClasses[unit] = nil
 
 	local cleanedSomethingUp = false
 	local cleanedEverythingUp = true
@@ -315,7 +361,12 @@ function TargetedSpellsDriver:UnitIsIrrelevant(unit, skipTargetCheck)
 		return false
 	end
 
-	local target = string.format("%starget", unit)
+	local target = self.unitTargetTokens[unit]
+
+	if target == nil then
+		target = unit .. "target"
+		self.unitTargetTokens[unit] = target
+	end
 
 	if
 		UnitExists(target)
@@ -416,48 +467,67 @@ local function ResolveRole(specializationRole)
 	return Private.Enum.Role.Damager
 end
 
-function TargetedSpellsDriver:OnFrameEvent(_, event, ...)
-	if
-		event == "UNIT_SPELLCAST_START"
-		or event == "UNIT_SPELLCAST_CHANNEL_START"
-		or event == "UNIT_SPELLCAST_EMPOWER_START"
-	then
-		self:HandleCastStart(...)
-	elseif event == "UNIT_TARGET" then
-		self:HandleUnitTarget(...)
-	elseif event == "NAME_PLATE_UNIT_ADDED" then
-		self:HandleNameplateAdded(...)
-	elseif
-		event == "UNIT_SPELLCAST_STOP"
-		or event == "UNIT_SPELLCAST_CHANNEL_STOP"
-		or event == "UNIT_SPELLCAST_EMPOWER_STOP"
-		or event == "NAME_PLATE_UNIT_REMOVED"
-		or event == "UNIT_SPELLCAST_INTERRUPTED"
-	then
-		self:HandleCastStop(event, ...)
-	elseif
-		event == "ZONE_CHANGED_NEW_AREA"
-		or event == "LOADING_SCREEN_DISABLED"
-		or event == "PLAYER_SPECIALIZATION_CHANGED"
-		or event == "UPDATE_INSTANCE_INFO"
-	then
-		self:HandleWorldStateChanged(event)
-	elseif event == "UNIT_SPELLCAST_INTERRUPTIBLE" or event == "UNIT_SPELLCAST_NOT_INTERRUPTIBLE" then
-		self:HandleInterruptibleChanged(event, ...)
-	elseif event == "RAID_TARGET_UPDATE" then
-		self:HandleRaidTargetUpdate()
-	elseif event == "ENCOUNTER_START" then
-		self:HandleEncounterStart(...)
-	elseif event == "CHALLENGE_MODE_START" then
-		self:HandleChallengeModeStart(...)
-	elseif event == "CHALLENGE_MODE_RESET" then
-		self:HandleChallengeModeReset()
-	elseif event == "ENCOUNTER_END" then
-		self:HandleEncounterEnd()
+do
+	---@type table<WowEvent, fun(self: TargetedSpellsDriver, event: WowEvent, ...)>
+	local handlers = {
+		UNIT_TARGET = function(self, _, unit)
+			self:HandleUnitTarget(unit)
+		end,
+		UNIT_SPELLCAST_START = function(self, _, unit)
+			self:HandleCastStart(unit)
+		end,
+		NAME_PLATE_UNIT_ADDED = function(self, _, unit)
+			self:HandleNameplateAdded(unit)
+		end,
+		UNIT_SPELLCAST_STOP = function(self, event, ...)
+			self:HandleCastStop(event, ...)
+		end,
+		UNIT_SPELLCAST_INTERRUPTIBLE = function(self, event, unit)
+			self:HandleInterruptibleChanged(event, unit)
+		end,
+		ZONE_CHANGED_NEW_AREA = function(self, event)
+			self:HandleWorldStateChanged(event)
+		end,
+		RAID_TARGET_UPDATE = function(self)
+			self:HandleRaidTargetUpdate()
+		end,
+		ENCOUNTER_START = function(self, _, encounterId)
+			self:HandleEncounterStart(encounterId)
+		end,
+		ENCOUNTER_END = function(self)
+			self:HandleEncounterEnd()
+		end,
+		CHALLENGE_MODE_START = function(self, _, mapId)
+			self:HandleChallengeModeStart(mapId)
+		end,
+		CHALLENGE_MODE_RESET = function(self)
+			self:HandleChallengeModeReset()
+		end,
+	}
+
+	handlers.UNIT_SPELLCAST_CHANNEL_START = handlers.UNIT_SPELLCAST_START
+	handlers.UNIT_SPELLCAST_EMPOWER_START = handlers.UNIT_SPELLCAST_START
+	handlers.UNIT_SPELLCAST_CHANNEL_STOP = handlers.UNIT_SPELLCAST_STOP
+	handlers.UNIT_SPELLCAST_EMPOWER_STOP = handlers.UNIT_SPELLCAST_STOP
+	handlers.UNIT_SPELLCAST_INTERRUPTED = handlers.UNIT_SPELLCAST_STOP
+	handlers.NAME_PLATE_UNIT_REMOVED = handlers.UNIT_SPELLCAST_STOP
+	handlers.UNIT_SPELLCAST_NOT_INTERRUPTIBLE = handlers.UNIT_SPELLCAST_INTERRUPTIBLE
+	handlers.LOADING_SCREEN_DISABLED = handlers.ZONE_CHANGED_NEW_AREA
+	handlers.PLAYER_SPECIALIZATION_CHANGED = handlers.ZONE_CHANGED_NEW_AREA
+	handlers.UPDATE_INSTANCE_INFO = handlers.ZONE_CHANGED_NEW_AREA
+
+	function TargetedSpellsDriver:OnFrameEvent(_, event, ...)
+		local handler = handlers[event]
+
+		if handler ~= nil then
+			handler(self, event, ...)
+		end
 	end
 end
 
 function TargetedSpellsDriver:HandleCastStart(unit)
+	self.idleUnits[unit] = nil
+
 	if self:UnitIsIrrelevant(unit) then
 		return
 	end
@@ -479,14 +549,28 @@ function TargetedSpellsDriver:HandleCastStart(unit)
 	end
 end
 
+-- UNIT_TARGET is by far the most frequent event and mostly concerns units that aren't
+-- casting; a unit seen idle stays skipped until its next cast start.
 function TargetedSpellsDriver:HandleUnitTarget(unit)
-	if self:UnitIsIrrelevant(unit) then
+	if self.idleUnits[unit] then
 		return
 	end
 
 	local isChannel, spellId, castId, duration = self:GetCastInformation(unit)
 
-	if spellId == nil or duration == nil then
+	if spellId == nil then
+		self.idleUnits[unit] = true
+
+		return
+	end
+
+	if duration == nil or self:UnitIsIrrelevant(unit) then
+		return
+	end
+
+	local targetClasses = self:GetTargetClasses(unit)
+
+	if self:TryRefreshTargetInPlace(unit, castId, targetClasses, duration) then
 		return
 	end
 
@@ -497,12 +581,14 @@ function TargetedSpellsDriver:HandleUnitTarget(unit)
 		id = castId,
 		isChannel = isChannel,
 		isRetarget = true,
-		duration = duration
+		duration = duration,
+		targetClasses = targetClasses,
 	}, false)
 end
 
 function TargetedSpellsDriver:HandleNameplateAdded(unit)
 	self:EnsureShardForUnit(unit)
+	self.idleUnits[unit] = nil
 
 	if self:UnitIsIrrelevant(unit) then
 		return
@@ -549,14 +635,11 @@ function TargetedSpellsDriver:HandleCastStop(event, ...)
 	---@type string
 	local unit = ...
 
-	if self:UnitIsIrrelevant(unit, true) then
-		return
-	end
-
-	local groups = self.unitGroups[unit]
 	Private.TextToSpeechUtil.ClearAnnouncementCacheForUnit(unit)
 
-	if groups == nil or next(groups) == nil then
+	local groups = self.unitGroups[unit]
+
+	if groups == nil or next(groups) == nil or self:UnitIsIrrelevant(unit, true) then
 		return
 	end
 
@@ -599,7 +682,20 @@ function TargetedSpellsDriver:HandleDelayedStart(info, reverify)
 		return
 	end
 
-	local acquired = self:ProcessInfo(info)
+	if reverify then
+		info.targetClasses = self:GetTargetClasses(info.unit)
+	end
+
+	---@type integer
+	local acquired
+
+	-- casters usually retarget right after starting, so a retarget during the delay has
+	-- typically displayed this very cast already
+	if reverify and self:TryRefreshTargetInPlace(info.unit, info.id, info.targetClasses, info.duration) then
+		acquired = 1
+	else
+		acquired = self:ProcessInfo(info)
+	end
 
 	if info.isRetarget then
 		return
@@ -625,6 +721,9 @@ function TargetedSpellsDriver:HandleWorldStateChanged(event)
 
 	self.contentType = ResolveContentType(instanceType, difficultyId)
 	self.role = ResolveRole(GetSpecializationRoleByID(PlayerUtil.GetCurrentSpecID()))
+
+	-- load conditions may now match other groups than the ones displaying a cast
+	self:ForgetCasts()
 end
 
 function TargetedSpellsDriver:HandleInterruptibleChanged(event, unit)
@@ -696,6 +795,7 @@ function TargetedSpellsDriver:ReleaseAllOwnFrames()
 	end
 
 	table.wipe(self.unitGroups)
+	self:ForgetCasts()
 end
 
 function TargetedSpellsDriver:OnProfileImported()
@@ -730,6 +830,7 @@ function TargetedSpellsDriver:RefreshGroup(group)
 		groups[groupId] = nil
 	end
 
+	self:ForgetCasts()
 	controller:Position()
 end
 

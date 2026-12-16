@@ -126,7 +126,17 @@ describe("AdjustLayout", function()
 		return Private.Utils.CollectLayoutingArguments(Enum.Direction.Vertical, Enum.Grow.Start, 48, 30, 2)
 	end
 
-	local container = { name = "container" }
+	local function makeContainer(name, level)
+		return {
+			name = name,
+			level = level or 1,
+			GetFrameLevel = function(self)
+				return self.level
+			end,
+		}
+	end
+
+	local container = makeContainer("container")
 
 	it("binds the spine on the first pass", function()
 		local frame = makeFrame()
@@ -145,16 +155,63 @@ describe("AdjustLayout", function()
 		assert.is_true(frame.shown)
 	end)
 
-	it("re-anchors but does not rebind when nothing about the spine changed", function()
+	it("neither rebinds nor re-anchors when nothing about the chain changed", function()
+		local first, second = makeFrame(), makeFrame()
+
+		Private.Utils.AdjustLayout({ first, second }, vertical(), container, "CENTER", 0, 0)
+		local binds = first.binds + second.binds
+
+		first.anchors, second.anchors = 0, 0
+		Private.Utils.AdjustLayout({ first, second }, vertical(), container, "CENTER", 0, 0)
+
+		assert.equals(binds, first.binds + second.binds)
+		assert.equals(0, first.anchors)
+		assert.equals(0, second.anchors)
+	end)
+
+	it("re-anchors only the frame whose predecessor changed", function()
+		local first, second, third = makeFrame(), makeFrame(), makeFrame()
+
+		Private.Utils.AdjustLayout({ first, second, third }, vertical(), container, "CENTER", 0, 0)
+		first.anchors, second.anchors, third.anchors = 0, 0, 0
+
+		Private.Utils.AdjustLayout({ first, third }, vertical(), container, "CENTER", 0, 0)
+
+		assert.equals(0, first.anchors)
+		assert.is_true(third.anchors > 0)
+		assert.equals(first.Bar:GetStatusBarTexture(), third.barRelativeTo)
+	end)
+
+	it("re-anchors the head when the first anchor's point or offset changed", function()
 		local frame = makeFrame()
 
 		Private.Utils.AdjustLayout({ frame }, vertical(), container, "CENTER", 0, 0)
-		local binds = frame.binds
-
 		frame.anchors = 0
+
+		Private.Utils.AdjustLayout({ frame }, vertical(), container, "CENTER", 0, 12)
+
+		assert.is_true(frame.anchors > 0)
+	end)
+
+	it("follows a reorder without anchoring a frame to its own successor", function()
+		local first, second = makeFrame(), makeFrame()
+
+		Private.Utils.AdjustLayout({ first, second }, vertical(), container, "CENTER", 0, 0)
+		Private.Utils.AdjustLayout({ second, first }, vertical(), container, "CENTER", 0, 0)
+
+		assert.equals(container, second.barRelativeTo)
+		assert.equals(second.Bar:GetStatusBarTexture(), first.barRelativeTo)
+	end)
+
+	it("re-anchors after a rebind even when the predecessor is unchanged", function()
+		local frame = makeFrame()
+
+		Private.Utils.AdjustLayout({ frame }, vertical(), container, "CENTER", 0, 0)
+		frame.anchors = 0
+
+		frame.boundBarParent = nil
 		Private.Utils.AdjustLayout({ frame }, vertical(), container, "CENTER", 0, 0)
 
-		assert.equals(binds, frame.binds)
 		assert.is_true(frame.anchors > 0)
 	end)
 
@@ -190,26 +247,45 @@ describe("AdjustLayout", function()
 		Private.Utils.AdjustLayout({ frame }, vertical(), container, "CENTER", 0, 0)
 		local binds = frame.binds
 
-		local other = { name = "other" }
+		local other = makeContainer("other")
 		Private.Utils.AdjustLayout({ frame }, vertical(), other, "CENTER", 0, 0)
 
 		assert.is_true(frame.binds > binds)
 		assert.equals(other, frame.parents.bar)
 	end)
 
-	it("rebinds when the Bar picked up a new frame level from elsewhere", function()
+	it("rebinds when the container's frame level moved the Bar along with it", function()
 		local frame = makeFrame()
+		local raised = makeContainer("raised", 1)
 
-		Private.Utils.AdjustLayout({ frame }, vertical(), container, "CENTER", 0, 0)
+		Private.Utils.AdjustLayout({ frame }, vertical(), raised, "CENTER", 0, 0)
 		local binds = frame.binds
 
+		raised.level = 39
 		frame.Bar.GetFrameLevel = function()
 			return 40
 		end
-		Private.Utils.AdjustLayout({ frame }, vertical(), container, "CENTER", 0, 0)
+		Private.Utils.AdjustLayout({ frame }, vertical(), raised, "CENTER", 0, 0)
 
 		assert.is_true(frame.binds > binds)
 		assert.equals(50, frame.level)
+	end)
+
+	it("reads the container's frame level once per pass, not once per frame", function()
+		local frames = { makeFrame(), makeFrame(), makeFrame() }
+		local reads = 0
+		local counted = makeContainer("counted")
+
+		counted.GetFrameLevel = function(self)
+			reads = reads + 1
+			return self.level
+		end
+
+		Private.Utils.AdjustLayout(frames, vertical(), counted, "CENTER", 0, 0)
+		reads = 0
+		Private.Utils.AdjustLayout(frames, vertical(), counted, "CENTER", 0, 0)
+
+		assert.equals(1, reads)
 	end)
 
 	it("rebinds after a release cleared the stamp (what Reset does)", function()

@@ -113,6 +113,8 @@ describe("Murder Row channel announcements", function()
 	before_each(function()
 		b.resetToV4()
 		capturedDriver.unitGroups = {}
+		capturedDriver.unitCastIds = {}
+		capturedDriver.unitTargetClasses = {}
 		capturedDriver.encounterState = {
 			activeEncounterId = nil,
 			challengeModeMapId = nil,
@@ -201,5 +203,40 @@ describe("Murder Row channel announcements", function()
 		Fire("LOADING_SCREEN_DISABLED")
 
 		assert.is_true(WouldAnnounce(true))
+	end)
+end)
+
+describe("announcement criteria", function()
+	before_each(function()
+		b.resetToV4()
+		capturedDriver.encounterState = {
+			activeEncounterId = nil,
+			challengeModeMapId = nil,
+			seenEncounterIds = {},
+		}
+	end)
+
+	it("skips classifying the caster when no npc type is announced", function()
+		for npcType in pairs(b.savedVars().TextToSpeech.AnnounceUntargetedSpells) do
+			b.savedVars().TextToSpeech.AnnounceUntargetedSpells[npcType] = false
+		end
+
+		local classified = 0
+		local original = _G.UnitClassification
+		_G.UnitClassification = function()
+			classified = classified + 1
+
+			return original()
+		end
+
+		local announced = WouldAnnounce(false)
+		_G.UnitClassification = original
+
+		assert.is_false(announced)
+		assert.equals(0, classified)
+	end)
+
+	it("still announces an npc type that is enabled", function()
+		assert.is_true(WouldAnnounce(false))
 	end)
 end)

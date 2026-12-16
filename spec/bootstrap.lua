@@ -16,10 +16,16 @@ end
 
 loadfile("Enum.lua")(addonName, Private)
 
+-- LibSharedMedia callbacks by event, so a spec can simulate another addon registering media
+local sharedMediaCallbacks = {}
+
 LibStub = function(name)
 	if name == "LibSharedMedia-3.0" then
 		return {
 			Register = function() end,
+			RegisterCallback = function(_, event, handler)
+				sharedMediaCallbacks[event] = handler
+			end,
 			List = function()
 				return {}
 			end,
@@ -218,4 +224,5 @@ return {
 	savedVars = savedVars,
 	encode = encode,
 	exportDecoded = exportDecoded,
+	sharedMediaCallbacks = sharedMediaCallbacks,
 }

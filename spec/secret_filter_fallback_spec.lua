@@ -109,7 +109,7 @@ describe("12.2 secret filter fallback", function()
 			Private.IsTwelvePointTwoOrLater = false
 			local frame = MakeFrame(MakeGroup({ [TargetClass.Player] = true, [TargetClass.PartyMember] = true }, true))
 
-			frame:ApplyCastAlpha({ unit = "nameplate1" }, 1)
+			frame:ApplyCastAlpha("nameplate1", 1)
 
 			assert.same({ value = "important", ifTrue = 1, ifFalse = 0 }, frame.alphaBoolean)
 		end)
@@ -118,7 +118,7 @@ describe("12.2 secret filter fallback", function()
 			Private.IsTwelvePointTwoOrLater = true
 			local frame = MakeFrame(MakeGroup({ [TargetClass.Player] = true, [TargetClass.PartyMember] = true }, true))
 
-			frame:ApplyCastAlpha({ unit = "nameplate1" }, 1)
+			frame:ApplyCastAlpha("nameplate1", 1)
 
 			assert.is_nil(frame.alphaBoolean)
 			assert.equals(1, frame.alpha)
@@ -128,7 +128,7 @@ describe("12.2 secret filter fallback", function()
 			Private.IsTwelvePointTwoOrLater = true
 			local frame = MakeFrame(MakeGroup({ [TargetClass.Player] = true }, true))
 
-			frame:ApplyCastAlpha({ unit = "nameplate1" }, 1)
+			frame:ApplyCastAlpha("nameplate1", 1)
 
 			assert.same({ value = "isTarget", ifTrue = 1, ifFalse = 0 }, frame.alphaBoolean)
 		end)
@@ -139,7 +139,7 @@ describe("12.2 secret filter fallback", function()
 			Private.IsTwelvePointTwoOrLater = true
 			local frame = MakeFrame(MakeGroup({ [TargetClass.Player] = true }, false))
 
-			frame:ApplyCastAlpha({ unit = "nameplate1" }, 1)
+			frame:ApplyCastAlpha("nameplate1", 1)
 
 			assert.same({ value = "isTarget", ifTrue = 1, ifFalse = 0 }, frame.alphaBoolean)
 		end)
@@ -148,7 +148,7 @@ describe("12.2 secret filter fallback", function()
 			Private.IsTwelvePointTwoOrLater = true
 			local frame = MakeFrame(MakeGroup({ [TargetClass.PartyMember] = true }, false))
 
-			frame:ApplyCastAlpha({ unit = "nameplate1" }, 1)
+			frame:ApplyCastAlpha("nameplate1", 1)
 
 			assert.same({ value = "isTarget", ifTrue = 0, ifFalse = 1 }, frame.alphaBoolean)
 		end)

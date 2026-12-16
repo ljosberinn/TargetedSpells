@@ -169,6 +169,23 @@ function GroupController:SetInterruptibleForUnit(unit, isInterruptible)
 	end
 end
 
+---@param unit string
+---@param duration DurationObject
+function GroupController:RefreshTargetForUnit(unit, duration)
+	local frames = self.frames
+
+	for index = 1, #frames do
+		local frame = frames[index]
+
+		-- a unit has at most one live frame here, but lingering interrupted ones may precede it
+		if frame:GetUnit() == unit and not frame.wasInterrupted then
+			frame:RefreshTarget(unit, duration)
+
+			return
+		end
+	end
+end
+
 function GroupController:UpdateTargetMarkers()
 	local frames = self.frames
 

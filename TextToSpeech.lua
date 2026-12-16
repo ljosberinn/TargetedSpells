@@ -70,6 +70,16 @@ end
 local function UnitMatchesTTSCriteria(unit)
 	local settings = UnitSpellTargetName(unit) == nil and TargetedSpellsSaved.TextToSpeech.AnnounceUntargetedSpells or
 		TargetedSpellsSaved.TextToSpeech.AnnounceTargetedSpells
+
+	if
+		not settings[Private.Enum.NpcType.Minion]
+		and not settings[Private.Enum.NpcType.Lieutenant]
+		and not settings[Private.Enum.NpcType.Boss]
+		and not settings[Private.Enum.NpcType.Other]
+	then
+		return false
+	end
+
 	local classification = UnitClassification(unit)
 
 	if UnitIsMinion(unit) or classification == "normal" or classification == "trivial" or classification == "minus" then

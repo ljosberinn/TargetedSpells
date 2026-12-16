@@ -741,6 +741,8 @@ function TargetedSpellsEditModeMixin:LoopFrame(index)
 		end
 	end
 
+	frame.Bar:SetValue(Private.Utils.GetCollapseValue(frame))
+
 	self:RepositionPreviewFrames()
 
 	table.insert(
