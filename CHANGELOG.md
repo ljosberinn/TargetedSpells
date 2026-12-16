@@ -1,3 +1,3 @@
-## Version 4.2.1
+## Version 4.2.2
 
-- fix TOC version for Forever
+- performance improvements
