@@ -433,7 +433,6 @@ function TargetedSpellsBarMixin:PostCreate(info, OnCooldownDoneCallback)
 	self:ApplyLayout()
 	self:SetTargetMarker()
 
-	local group = self:GetGroup()
 	local core = self:GetElement(Element.ProgressBar)
 
 	if info == nil then
@@ -451,9 +450,7 @@ function TargetedSpellsBarMixin:PostCreate(info, OnCooldownDoneCallback)
 	self:ApplyCastAlpha(info.unit, durationAlpha)
 	self.Bar:SetValue(Private.Utils.GetCollapseValue(self))
 
-	if group ~= nil and group.GlowImportant then
-		self:ShowGlow(self:IsSpellImportant())
-	end
+	self:ApplyGlow()
 
 	self.ProgressBar:SetTimerDuration(info.duration, Enum.StatusBarInterpolation.Immediate, info.isChannel and 1 or 0)
 

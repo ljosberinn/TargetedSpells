@@ -171,6 +171,8 @@ L.Settings.FrameGrowLabels = {
 	[Private.Enum.Grow.End] = "Fim",
 }
 
+L.Settings.AlwaysGlowLabel = "Realçar sempre"
+
 L.Settings.GlowImportantLabel = "Realçar feitiços importantes"
 
 L.Settings.OnlyImportantLabel = "Mostrar apenas feitiços importantes"

@@ -171,6 +171,8 @@ L.Settings.FrameGrowLabels = {
 	[Private.Enum.Grow.End] = "Fin",
 }
 
+L.Settings.AlwaysGlowLabel = "Resaltar siempre"
+
 L.Settings.GlowImportantLabel = "Resaltar hechizos importantes"
 
 L.Settings.OnlyImportantLabel = "Mostrar solo hechizos importantes"

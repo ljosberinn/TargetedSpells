@@ -199,7 +199,7 @@ function TargetedSpellsEditModeMixin:CreateSetting(base)
 	---@param field string
 	---@param choices table<number, {label: string, id: number}>
 	---@param default number
-	---@param disabled boolean?
+	---@param disabled (fun(): boolean)?
 	---@return LibEditModeDropdownGenerator
 	local function RadioDropdown(name, tooltip, field, choices, default, disabled)
 		local function Set(_, value)
@@ -447,16 +447,19 @@ function TargetedSpellsEditModeMixin:CreateSetting(base)
 			"GlowType",
 			Options(GLOW_TYPES, Private.L.Settings.GlowTypeLabels),
 			Private.Enum.GlowType.PixelGlow,
-			not self.group.GlowImportant
+			function()
+				return not self.group.AlwaysGlow and not self.group.GlowImportant
+			end
 		)
 	elseif base == "Behaviour" then
 		local entries = {
+			{ field = "AlwaysGlow",         label = Private.L.Settings.AlwaysGlowLabel },
 			{ field = "GlowImportant",      label = Private.L.Settings.GlowImportantLabel },
 			{ field = "IndicateInterrupts", label = Private.L.Settings.IndicateInterruptsLabel },
 		}
 
 		if not Private.IsTwelvePointTwoOrLater then
-			table.insert(entries, 2, { field = "OnlyImportant", label = Private.L.Settings.OnlyImportantLabel })
+			table.insert(entries, 3, { field = "OnlyImportant", label = Private.L.Settings.OnlyImportantLabel })
 		end
 
 		local function Set(_, values)
@@ -475,6 +478,9 @@ function TargetedSpellsEditModeMixin:CreateSetting(base)
 				end, function()
 					self.group[entry.field] = not self.group[entry.field]
 					Changed()
+
+					-- LibEditMode skips this for generator menus; it re-evaluates whether Glow Type is disabled
+					owner:GetParent():GetParent():GetParent():RefreshWidgets()
 				end, { value = entry.field, multiple = true })
 			end
 		end
@@ -483,7 +489,7 @@ function TargetedSpellsEditModeMixin:CreateSetting(base)
 			name = Private.L.Settings.FeatureFlagsLabel,
 			kind = Enum.EditModeSettingDisplayType.Dropdown,
 			desc = Private.L.Settings.FeatureFlagsTooltip,
-			default = { GlowImportant = true, OnlyImportant = false, IndicateInterrupts = false },
+			default = { AlwaysGlow = false, GlowImportant = true, OnlyImportant = false, IndicateInterrupts = false },
 			generator = Generator,
 			set = Set,
 		}
@@ -725,20 +731,13 @@ function TargetedSpellsEditModeMixin:LoopFrame(index)
 		frame:SetTargetMarker(Private.Utils.RollDice() and math.random(1, 8) or nil)
 	end
 
-	local onlyImportant = self.group.OnlyImportant and not Private.IsTwelvePointTwoOrLater
+	local isImportant = Private.Utils.RollDice()
 
-	if self.group.GlowImportant and Private.Utils.RollDice() then
-		frame:ShowGlow(secretwrap(true))
+	frame:HideGlow()
+	frame:ApplyGlow(isImportant)
 
-		if onlyImportant then
-			frame:SetAlpha(secretwrap(1))
-		end
-	else
-		frame:HideGlow()
-
-		if onlyImportant then
-			frame:SetAlpha(secretwrap(0))
-		end
+	if self.group.OnlyImportant and not Private.IsTwelvePointTwoOrLater then
+		frame:SetAlpha(secretwrap(isImportant and 1 or 0))
 	end
 
 	frame.Bar:SetValue(Private.Utils.GetCollapseValue(frame))

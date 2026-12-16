@@ -171,6 +171,8 @@ L.Settings.FrameGrowLabels = {
 	[Private.Enum.Grow.End] = "Ende",
 }
 
+L.Settings.AlwaysGlowLabel = "Immer hervorheben"
+
 L.Settings.GlowImportantLabel = "Wichtige Zauber hervorheben"
 
 L.Settings.OnlyImportantLabel = "Nur wichtige Zauber anzeigen"

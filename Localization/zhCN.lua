@@ -169,6 +169,8 @@ L.Settings.FrameGrowLabels = {
 	[Private.Enum.Grow.End] = "末端",
 }
 
+L.Settings.AlwaysGlowLabel = "始终高亮"
+
 L.Settings.GlowImportantLabel = "高亮重要法术"
 
 L.Settings.OnlyImportantLabel = "仅显示重要法术"

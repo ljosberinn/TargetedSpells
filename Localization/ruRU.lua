@@ -171,6 +171,8 @@ L.Settings.FrameGrowLabels = {
 	[Private.Enum.Grow.End] = "Конец",
 }
 
+L.Settings.AlwaysGlowLabel = "Всегда подсвечивать"
+
 L.Settings.GlowImportantLabel = "Подсвечивать важные заклинания"
 
 L.Settings.OnlyImportantLabel = "Показывать только важные заклинания"

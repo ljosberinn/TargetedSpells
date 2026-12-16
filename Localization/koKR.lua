@@ -169,6 +169,8 @@ L.Settings.FrameGrowLabels = {
 	[Private.Enum.Grow.End] = "끝",
 }
 
+L.Settings.AlwaysGlowLabel = "항상 강조"
+
 L.Settings.GlowImportantLabel = "중요 주문 강조"
 
 L.Settings.OnlyImportantLabel = "중요 주문만 표시"

@@ -62,6 +62,15 @@ describe("Groups.Conform", function()
 		assert.same({ [TargetClass.Nobody] = true }, groups[1].Filter)
 	end)
 
+	it("leaves AlwaysGlow off for groups saved before it existed, in every template", function()
+		for _, template in pairs(Template) do
+			local groups = { [1] = { Template = template } }
+			Private.Groups.Conform(groups)
+
+			assert.is_false(groups[1].AlwaysGlow)
+		end
+	end)
+
 	it("fills both missing LoadCondition tables", function()
 		local groups = partial()
 		Private.Groups.Conform(groups)
